@@ -11930,6 +11930,253 @@ app.get('/api/projects', requireProjectMember, async (req, res) => {
   }
 });
 
+// Dashboard matching progetti: vista d'insieme studente–docente–partner per
+// docenti e coordinamento. Riusa i dati dell'hub (candidature, richieste tutor,
+// partner) e suggerisce studenti affini in base al profilo Network.
+function projectDashboardMatch(project, profile) {
+  const skillSet = new Set((profile?.skills || []).map(normalizeMatchValue).filter(Boolean));
+  const interestSet = new Set((profile?.interests || []).map(normalizeMatchValue).filter(Boolean));
+  const projectSkills = Array.isArray(project.skills) ? project.skills : [];
+  const projectInterests = Array.isArray(project.interests) ? project.interests : [];
+  const matched = [
+    ...projectSkills.filter((item) => skillSet.has(normalizeMatchValue(item))),
+    ...projectInterests.filter((item) => interestSet.has(normalizeMatchValue(item)))
+  ];
+  const { score } = calculateProjectMatch(project, profile || { skills: [], interests: [] });
+  return { score, matched };
+}
+
+function projectDashboardStage(project) {
+  if (!project.isPublished) return 'draft';
+  const partnerOk = !project.partner || ['accepted', 'unassigned'].includes(project.partner.status);
+  const hasStudent = project.students.some((student) => student.status === 'accepted');
+  if (project.supervisor && hasStudent && partnerOk) return 'matched';
+  if (project.students.length || project.tutorRequests.some((request) => request.status === 'pending')) return 'matching';
+  return 'open';
+}
+
+function projectDashboardGaps(project) {
+  const gaps = [];
+  if (!project.supervisor) gaps.push('no_supervisor');
+  if (project.organizationType === 'partner' && !project.partner) gaps.push('no_partner');
+  if (project.partner && project.partner.status === 'declined') gaps.push('partner_declined');
+  if (project.partner && project.partner.status === 'pending') gaps.push('partner_pending');
+  if (project.isPublished && !project.students.some((student) => student.status === 'accepted')) gaps.push('no_student');
+  return gaps;
+}
+
+function personName(first, last, fallback) {
+  return [first, last].filter(Boolean).join(' ').trim() || fallback || null;
+}
+
+app.get('/api/projects/dashboard', requireProjectMember, async (req, res) => {
+  if (!ensurePool(res)) return;
+  const actor = req.projectActor;
+  if (!['teacher', 'admin'].includes(actor.role)) {
+    return res.status(403).json({ error: 'La dashboard matching è riservata a docenti e coordinamento' });
+  }
+  const isAdmin = actor.role === 'admin';
+  const teacherId = actor.role === 'teacher' ? actor.teacherId : null;
+
+  try {
+    const { rows: projectRows } = await pool.query(`
+      SELECT o.id, o.title, o.type, o.organization,
+             o.organization_type AS "organizationType", o.sector, o.location,
+             o.skills, o.interests, o.work_mode AS "workMode", o.deadline,
+             o.is_published AS "isPublished", o.accepts_applications AS "acceptsApplications",
+             o.created_at AS "createdAt", o.updated_at AS "updatedAt",
+             o.partner_id AS "partnerId", p.name AS "partnerName", p.partner_type AS "partnerType",
+             o.partner_status AS "partnerStatus", o.partner_user_id AS "partnerUserId",
+             COALESCE(NULLIF(TRIM(CONCAT(COALESCE(pu.first_name, ''), ' ', COALESCE(pu.last_name, ''))), ''), pu.email) AS "partnerUserName",
+             f.id AS "supervisorId",
+             COALESCE(NULLIF(TRIM(CONCAT(COALESCE(f.first_name, ''), ' ', COALESCE(f.last_name, ''))), ''), f.name) AS "supervisorName",
+             (($2::uuid IS NOT NULL AND (o.created_by_teacher_id = $2::uuid OR o.supervisor_teacher_id = $2::uuid))
+               OR $1::boolean = TRUE) AS "canManage"
+        FROM network_opportunities o
+        LEFT JOIN faculty f ON f.id = o.supervisor_teacher_id
+        LEFT JOIN partners p ON p.id = o.partner_id
+        LEFT JOIN users pu ON pu.id = o.partner_user_id
+       WHERE $1::boolean = TRUE
+          OR o.is_published = TRUE
+          OR ($2::uuid IS NOT NULL AND (o.created_by_teacher_id = $2::uuid OR o.supervisor_teacher_id = $2::uuid))
+       ORDER BY o.is_published DESC, o.deadline ASC NULLS LAST, o.created_at DESC
+    `, [isAdmin, teacherId]);
+
+    const ids = projectRows.map((row) => row.id);
+    const [applicationsRes, tutorRes, studentsRes] = ids.length ? await Promise.all([
+      pool.query(`
+        SELECT a.opportunity_id AS "projectId", a.id, a.status,
+               a.created_at AS "createdAt",
+               u.id AS "userId", u.first_name AS "firstName", u.last_name AS "lastName",
+               u.email, np.skills, np.interests
+          FROM network_opportunity_applications a
+          JOIN users u ON u.id = a.user_id
+          LEFT JOIN network_profiles np ON np.user_id = u.id
+         WHERE a.opportunity_id = ANY($1::uuid[]) AND a.status <> 'withdrawn'
+         ORDER BY a.created_at ASC
+      `, [ids]),
+      pool.query(`
+        SELECT r.opportunity_id AS "projectId", r.id, r.status,
+               r.request_type AS "requestType", r.teacher_id AS "teacherId",
+               COALESCE(NULLIF(TRIM(CONCAT(COALESCE(f.first_name, ''), ' ', COALESCE(f.last_name, ''))), ''), f.name) AS "teacherName",
+               requester.first_name AS "requesterFirstName", requester.last_name AS "requesterLastName"
+          FROM project_tutor_requests r
+          JOIN faculty f ON f.id = r.teacher_id
+          LEFT JOIN users requester ON requester.id = r.requested_by_user_id
+         WHERE r.opportunity_id = ANY($1::uuid[])
+         ORDER BY r.created_at ASC
+      `, [ids]),
+      pool.query(`
+        SELECT u.id AS "userId", u.first_name AS "firstName", u.last_name AS "lastName",
+               np.skills, np.interests
+          FROM users u
+          JOIN network_profiles np ON np.user_id = u.id
+         WHERE u.role = 'student' AND u.is_active = TRUE AND np.is_visible = TRUE
+      `)
+    ]) : [{ rows: [] }, { rows: [] }, { rows: [] }];
+
+    const byProject = (rows) => rows.reduce((map, row) => {
+      if (!map.has(row.projectId)) map.set(row.projectId, []);
+      map.get(row.projectId).push(row);
+      return map;
+    }, new Map());
+    const applicationsByProject = byProject(applicationsRes.rows);
+    const tutorByProject = byProject(tutorRes.rows);
+    const candidatePool = studentsRes.rows.filter((row) => (row.skills || []).length || (row.interests || []).length);
+
+    const projects = projectRows.map((row) => {
+      const showContacts = Boolean(row.canManage);
+      const applications = applicationsByProject.get(row.id) || [];
+      const appliedIds = new Set(applications.map((item) => item.userId));
+      const students = applications.map((item) => {
+        const match = projectDashboardMatch(row, item);
+        return {
+          userId: item.userId,
+          name: personName(item.firstName, item.lastName, 'Studente'),
+          email: showContacts ? (item.email || null) : null,
+          status: item.status,
+          matchScore: match.score,
+          matched: match.matched
+        };
+      });
+      const tutorRequests = (tutorByProject.get(row.id) || []).map((item) => ({
+        id: item.id,
+        teacherId: item.teacherId,
+        teacherName: item.teacherName || 'Docente',
+        requestType: item.requestType,
+        status: item.status,
+        requesterName: personName(item.requesterFirstName, item.requesterLastName, null)
+      }));
+      const suggestions = row.isPublished && row.acceptsApplications !== false
+        ? candidatePool
+          .filter((student) => !appliedIds.has(student.userId))
+          .map((student) => ({ student, match: projectDashboardMatch(row, student) }))
+          .filter(({ match }) => match.matched.length > 0)
+          .sort((a, b) => b.match.score - a.match.score || b.match.matched.length - a.match.matched.length)
+          .slice(0, 3)
+          .map(({ student, match }) => ({
+            userId: student.userId,
+            name: personName(student.firstName, student.lastName, 'Studente'),
+            matchScore: match.score,
+            matched: match.matched
+          }))
+        : [];
+      const project = {
+        id: row.id,
+        title: row.title,
+        type: row.type || 'altro',
+        organization: row.organization || null,
+        organizationType: row.organizationType || 'external',
+        sector: row.sector || null,
+        location: row.location || null,
+        workMode: row.workMode || 'flexible',
+        deadline: row.deadline || null,
+        isPublished: Boolean(row.isPublished),
+        skills: Array.isArray(row.skills) ? row.skills : [],
+        interests: Array.isArray(row.interests) ? row.interests : [],
+        canManage: Boolean(row.canManage),
+        supervisor: row.supervisorId ? { id: row.supervisorId, name: row.supervisorName || 'Docente' } : null,
+        partner: row.partnerId ? {
+          id: row.partnerId,
+          name: row.partnerName || row.organization || 'Partner',
+          partnerType: row.partnerType || null,
+          status: row.partnerUserId ? (row.partnerStatus || 'pending') : 'unassigned',
+          referentName: row.partnerUserName || null
+        } : null,
+        students,
+        tutorRequests,
+        suggestions
+      };
+      project.stage = projectDashboardStage(project);
+      project.gaps = projectDashboardGaps(project);
+      return project;
+    });
+
+    const teachers = new Map();
+    const touchTeacher = (id, name) => {
+      if (!teachers.has(id)) teachers.set(id, { id, name, supervised: 0, studentsAccepted: 0, pendingTutorRequests: 0 });
+      return teachers.get(id);
+    };
+    const partners = new Map();
+    projects.forEach((project) => {
+      if (project.supervisor) {
+        const entry = touchTeacher(project.supervisor.id, project.supervisor.name);
+        entry.supervised += 1;
+        entry.studentsAccepted += project.students.filter((student) => student.status === 'accepted').length;
+      }
+      project.tutorRequests
+        .filter((request) => request.status === 'pending')
+        .forEach((request) => { touchTeacher(request.teacherId, request.teacherName).pendingTutorRequests += 1; });
+      if (project.partner) {
+        if (!partners.has(project.partner.id)) {
+          partners.set(project.partner.id, { id: project.partner.id, name: project.partner.name, projects: 0, accepted: 0, pending: 0, students: 0 });
+        }
+        const entry = partners.get(project.partner.id);
+        entry.projects += 1;
+        if (project.partner.status === 'accepted') entry.accepted += 1;
+        if (['pending', 'unassigned'].includes(project.partner.status)) entry.pending += 1;
+        entry.students += project.students.filter((student) => student.status === 'accepted').length;
+      }
+    });
+
+    const acceptedStudents = new Set();
+    projects.forEach((project) => project.students
+      .filter((student) => student.status === 'accepted')
+      .forEach((student) => acceptedStudents.add(student.userId)));
+    const count = (predicate) => projects.filter(predicate).length;
+
+    res.json({
+      actor: { role: actor.role, name: actor.name, teacherId: actor.teacherId || null },
+      generatedAt: new Date().toISOString(),
+      summary: {
+        projects: projects.length,
+        published: count((project) => project.isPublished),
+        drafts: count((project) => !project.isPublished),
+        matched: count((project) => project.stage === 'matched'),
+        matching: count((project) => project.stage === 'matching'),
+        open: count((project) => project.stage === 'open'),
+        withSupervisor: count((project) => Boolean(project.supervisor)),
+        withPartner: count((project) => Boolean(project.partner)),
+        studentsAssigned: acceptedStudents.size,
+        applicationsPending: projects.reduce((sum, project) => sum + project.students.filter((student) => ['submitted', 'reviewed'].includes(student.status)).length, 0),
+        tutorRequestsPending: projects.reduce((sum, project) => sum + project.tutorRequests.filter((request) => request.status === 'pending').length, 0),
+        gaps: {
+          noSupervisor: count((project) => project.gaps.includes('no_supervisor')),
+          noPartner: count((project) => project.gaps.includes('no_partner')),
+          partnerPending: count((project) => project.gaps.includes('partner_pending')),
+          noStudent: count((project) => project.gaps.includes('no_student'))
+        }
+      },
+      projects,
+      teachers: Array.from(teachers.values()).sort((a, b) => b.supervised - a.supervised || String(a.name).localeCompare(String(b.name), 'it')),
+      partners: Array.from(partners.values()).sort((a, b) => b.projects - a.projects || String(a.name).localeCompare(String(b.name), 'it'))
+    });
+  } catch (error) {
+    console.error('Project matching dashboard error:', error);
+    res.status(500).json({ error: 'Errore nel caricamento della dashboard progetti' });
+  }
+});
+
 app.post('/api/projects', requireProjectMember, async (req, res) => {
   if (!ensurePool(res)) return;
   const actor = req.projectActor;
