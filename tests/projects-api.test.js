@@ -610,3 +610,46 @@ test('DELETE /api/projects/applications/:id: un docente che non segue il progett
   assert.equal(res.statusCode, 403);
   assert.equal(deleted, false);
 });
+
+test('GET /api/projects/matches: lo studente vede il proprio progetto con tutor, azienda e compagni, senza email', async (t) => {
+  const me = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  apiModule.__setPool({
+    async query(sql) {
+      const statement = String(sql).replace(/\s+/g, ' ').trim();
+      if (/FROM network_opportunities o/.test(statement)) {
+        return { rows: [{
+          id: 'p1', title: 'Vino carbon neutral', type: 'lavoro', organization: 'Cantina', organizationType: 'external',
+          isPublished: true, createdByUserId: 'other', partnerId: null, supervisorId: 'f1', supervisorName: 'Dr.ssa Chiriacò'
+        }, {
+          id: 'p2', title: 'Oliveti', type: 'lavoro', organization: 'Pangea', isPublished: true, partnerId: null, supervisorId: null
+        }] };
+      }
+      if (/FROM network_opportunity_applications a/.test(statement)) {
+        return { rows: [
+          { projectId: 'p1', userId: me, status: 'accepted', firstName: 'Luigi', lastName: 'Gangitano' },
+          { projectId: 'p1', userId: 'other', status: 'accepted', firstName: 'Mauro', lastName: 'Negri' }
+        ] };
+      }
+      if (/FROM project_tutor_requests/.test(statement)) return { rows: [{ projectId: 'p2', status: 'pending' }] };
+      throw new Error(`Query inattesa: ${statement}`);
+    }
+  });
+  t.after(() => apiModule.__setPool(null));
+
+  const layer = findRoute('/api/projects/matches', 'get');
+  assert.ok(layer, 'route GET abbinamenti non trovata');
+  const res = createJsonRes();
+  await runRoute(layer, { headers: tokenHeaders({ userId: me, email: 'luigi@example.com', role: 'student' }) }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.mine.length, 1);
+  const mine = res.body.mine[0];
+  assert.equal(mine.stage, 'matched');
+  assert.equal(mine.supervisor.name, 'Dr.ssa Chiriacò');
+  assert.equal(mine.company.name, 'Cantina');
+  assert.deepEqual(mine.team.map((member) => [member.name, member.isMe, member.isProposer]), [['Luigi Gangitano', true, false], ['Mauro Negri', false, true]]);
+  assert.ok(!JSON.stringify(res.body).includes('@'), 'nessuna email nella risposta');
+  const other = res.body.projects.find((project) => project.id === 'p2');
+  assert.equal(other.stage, 'matching');
+  assert.equal(other.tutorPending, true);
+});

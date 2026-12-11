@@ -134,6 +134,78 @@
         .application-tags { display:flex; flex-wrap:wrap; gap:5px; }
         .application-actions { display:flex; gap:7px; margin-top:11px; flex-wrap:wrap; }
         .application-actions button { border:1px solid var(--line); background:white; padding:6px 9px; border-radius:6px; font-size:9px; cursor:pointer; }
+
+        /* Vista Abbinamenti (studenti) */
+        .mx { grid-column:1/-1; display:grid; gap:30px; }
+        .mx-section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+        .mx-section-head h2 { margin:6px 0 0; font:400 30px/1.05 'Libre Caslon Display',Georgia,serif; letter-spacing:-.02em; }
+        .mx-section-head p { margin:6px 0 0; color:var(--muted); font-size:12px; }
+        .mx-hero { position:relative; overflow:hidden; background:linear-gradient(135deg,var(--forest) 0%,#1f4f3f 60%,#2d6448 100%); color:white; border-radius:6px 6px 30px 6px; padding:30px 32px 28px; box-shadow:var(--shadow); }
+        .mx-hero::after { content:""; position:absolute; width:340px; height:340px; right:-120px; top:-150px; border-radius:50%; background:radial-gradient(circle,rgba(239,116,47,.35),transparent 65%); pointer-events:none; }
+        .mx-hero + .mx-hero { margin-top:16px; }
+        .mx-hero .eyebrow { color:#f6b387; }
+        .mx-hero h3 { position:relative; margin:10px 0 6px; max-width:900px; font:400 clamp(24px,2.6vw,34px)/1.08 'Libre Caslon Display',Georgia,serif; }
+        .mx-hero .mx-meta { position:relative; color:#c5d5ce; font-size:12px; }
+        .mx-trio { position:relative; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:24px 0 22px; }
+        .mx-trio::before { content:""; position:absolute; left:12%; right:12%; top:38px; height:2px; background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 8px,transparent 8px 14px); }
+        .mx-node { position:relative; text-align:center; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:6px 6px 18px 6px; padding:16px 12px 14px; }
+        .mx-node .mx-role { display:block; font-size:9px; font-weight:800; letter-spacing:.15em; color:#b9d0c5; margin-top:10px; }
+        .mx-node strong { display:block; font-size:14px; margin-top:5px; line-height:1.3; }
+        .mx-node small { display:block; color:#c5d5ce; font-size:11px; margin-top:4px; line-height:1.4; }
+        .mx-node.todo { border-style:dashed; background:transparent; }
+        .mx-node.todo strong { color:#f6b387; font-weight:600; }
+        .mx-face { width:52px; height:52px; margin:0 auto; border-radius:50%; display:grid; place-items:center; background:var(--paper); color:var(--forest); font-weight:800; font-size:15px; border:3px solid rgba(255,255,255,.85); overflow:hidden; position:relative; z-index:1; }
+        .mx-face img { width:100%; height:100%; object-fit:cover; }
+        .mx-face.logo { border-radius:14px; background:white; }
+        .mx-face.logo img { object-fit:contain; padding:5px; }
+        .mx-face.mx-none { background:rgba(255,255,255,.1); color:#f6b387; border-style:dashed; }
+        .mx-steps { position:relative; display:flex; gap:6px; flex-wrap:wrap; list-style:none; margin:0; padding:0; }
+        .mx-steps li { display:flex; align-items:center; gap:7px; font-size:11px; font-weight:600; color:#c5d5ce; background:rgba(255,255,255,.06); border-radius:999px; padding:6px 12px 6px 6px; }
+        .mx-steps li span { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:11px; background:rgba(255,255,255,.12); }
+        .mx-steps li.done { color:white; }
+        .mx-steps li.done span { background:#61a66d; }
+        .mx-next { position:relative; margin-top:16px; padding:12px 14px; background:rgba(239,116,47,.16); border-left:3px solid var(--orange); border-radius:4px; font-size:12px; line-height:1.5; color:#fde9dc; }
+        .mx-hero-actions { position:relative; margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; }
+        .mx-hero-actions .btn { background:rgba(255,255,255,.1); color:white; border-color:rgba(255,255,255,.3); }
+        .mx-pending { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+        .mx-pending article { background:var(--paper); border:1px solid var(--line); border-radius:6px 6px 18px 6px; padding:16px; cursor:pointer; }
+        .mx-pending article:hover { box-shadow:var(--shadow); }
+        .mx-pending h4 { margin:8px 0 4px; font-size:14px; line-height:1.35; }
+        .mx-empty { background:var(--paper); border:1px dashed #c9d5cb; border-radius:6px 6px 22px 6px; padding:26px; display:flex; justify-content:space-between; align-items:center; gap:18px; flex-wrap:wrap; }
+        .mx-empty h3 { margin:0 0 6px; font:400 22px/1.1 Georgia,serif; }
+        .mx-empty p { margin:0; color:var(--muted); font-size:12px; }
+        .mx-filters { display:flex; gap:8px; flex-wrap:wrap; }
+        .mx-filters button { border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:999px; padding:7px 13px; font-size:11px; font-weight:700; cursor:pointer; }
+        .mx-filters button.active { background:var(--forest); border-color:var(--forest); color:white; }
+        .mx-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+        .mx-card { display:flex; flex-direction:column; gap:12px; background:var(--paper); border:1px solid var(--line); border-radius:6px 6px 22px 6px; padding:18px; cursor:pointer; transition:.16s ease; }
+        .mx-card:hover { transform:translateY(-2px); box-shadow:var(--shadow); }
+        .mx-card.me { border-color:var(--orange); box-shadow:0 0 0 3px rgba(239,116,47,.14); }
+        .mx-card-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+        .mx-type { font-size:9px; font-weight:800; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+        .mx-pill { font-size:10px; font-weight:800; border-radius:999px; padding:4px 10px; white-space:nowrap; }
+        .mx-pill.matched { background:#e2f1e3; color:#2f6b3c; }
+        .mx-pill.matching { background:#fff4d8; color:#9b6510; }
+        .mx-pill.open { background:#e6eef6; color:#3d5f7d; }
+        .mx-pill.draft { background:#eceeec; color:#68736e; }
+        .mx-card h4 { margin:0; font:400 19px/1.15 'Libre Caslon Display',Georgia,serif; }
+        .mx-row { display:flex; align-items:center; gap:10px; font-size:12px; }
+        .mx-row .mx-mini { width:32px; height:32px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--sage); color:var(--forest); font-size:11px; font-weight:800; overflow:hidden; }
+        .mx-row .mx-mini.logo { border-radius:9px; background:white; border:1px solid var(--line); }
+        .mx-row .mx-mini img { width:100%; height:100%; object-fit:cover; }
+        .mx-row .mx-mini.logo img { object-fit:contain; padding:3px; }
+        .mx-row .mx-mini.mx-none { background:transparent; border:1px dashed #c9d5cb; color:#b0bab4; }
+        .mx-row span { display:block; color:var(--muted); font-size:10px; }
+        .mx-row strong { display:block; font-weight:600; line-height:1.3; }
+        .mx-row .mx-missing { color:#b7652b; font-weight:600; }
+        .mx-team { display:flex; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--line); margin-top:auto; }
+        .mx-avatars { display:flex; }
+        .mx-avatars i { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:10px; font-weight:800; color:white; background:var(--blue); border:2px solid var(--paper); margin-left:-8px; }
+        .mx-avatars i:first-child { margin-left:0; }
+        .mx-avatars i.me { background:var(--orange); }
+        .mx-team-names { font-size:11px; color:var(--muted); line-height:1.4; }
+        .mx-team-names b { color:var(--ink); font-weight:600; }
+        @media(max-width:800px) { .mx-trio { grid-template-columns:1fr; } .mx-trio::before { display:none; } .mx-hero { padding:24px 20px; } }
         @media(max-width:1050px) {
             .topbar { padding:0 22px; }
             .brand,.user-chip { min-width:auto; }
@@ -322,6 +394,7 @@
                         <button data-view="all" role="tab">Tutti i progetti</button>
                         <button data-view="saved" role="tab">Salvati <span id="saved-count">0</span></button>
                         <button data-view="managed" role="tab" id="managed-tab" style="display:none">Da me seguiti</button>
+                        <button data-view="matches" role="tab" id="matches-tab">Abbinamenti</button>
                         <button data-view="dashboard" role="tab" id="dashboard-tab" style="display:none">Dashboard matching</button>
                     </div>
                     <label class="search">
@@ -596,6 +669,7 @@
 
         function renderProjects() {
             if (currentView === 'dashboard') { renderDashboard(); return; }
+            if (currentView === 'matches') { renderMatches(); return; }
             document.querySelector('.results').style.display = '';
             const visible = filteredProjects();
             document.getElementById('results-count').textContent = `${visible.length} ${visible.length === 1 ? 'progetto' : 'progetti'}`;
@@ -851,6 +925,153 @@
             } catch (error) {
                 container.innerHTML = `<div class="empty"><h2>Errore</h2><p>${escapeHtml(error.message)}</p></div>`;
             }
+        }
+
+
+        // ---------- Abbinamenti (vista studenti) ----------
+        let matchesData = null;
+        let matchesStage = '';
+        const matchStageLabels = { matched:'Abbinato', matching:'In matching', open:'Aperto', draft:'In revisione' };
+
+        function initials(name) {
+            return String(name || '?').replace(/^(Prof\.ssa|Prof\.|Dr\.ssa|Dr\.|Dott\.ssa|Dott\.|Ing\.)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+        }
+
+        function faceHtml(entity, kind, cls) {
+            if (!entity) return `<div class="${cls} mx-none">?</div>`;
+            const url = entity.photoUrl || entity.logoUrl;
+            const extra = kind === 'company' && url ? ' logo' : '';
+            return url
+                ? `<div class="${cls}${extra}"><img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.parentNode.textContent='${escapeHtml(initials(entity.name))}'"></div>`
+                : `<div class="${cls}${kind === 'company' ? ' logo' : ''}">${escapeHtml(initials(entity.name))}</div>`;
+        }
+
+        function nextStepText(project) {
+            if (!project.supervisor) return project.tutorPending
+                ? 'La richiesta al tutor è in attesa di risposta: appena il docente accetta, lo vedrai qui.'
+                : 'Manca ancora un tutor: il coordinamento ti aiuterà a individuare il docente giusto.';
+            if (project.company?.isPartner && project.company.status === 'pending') return 'L’azienda sta valutando il progetto: riceverai conferma dal coordinamento.';
+            if (project.company?.isPartner && project.company.status === 'declined') return 'L’azienda ha declinato: il coordinamento cercherà un’alternativa insieme a te.';
+            if (!project.isPublished) return 'Il progetto è in revisione da parte del coordinamento prima della pubblicazione.';
+            return 'Abbinamento completo: concorda con il tutor il piano di lavoro e il primo incontro con l’azienda.';
+        }
+
+        function heroCard(project) {
+            const companyOk = !project.company?.isPartner || ['accepted', 'unassigned'].includes(project.company.status);
+            const steps = [
+                ['Progetto', true],
+                ['Tutor', Boolean(project.supervisor)],
+                ['Azienda', Boolean(project.company) && companyOk],
+                ['Abbinato', project.stage === 'matched']
+            ];
+            const mates = project.team.filter(member => !member.isMe);
+            const companyNote = !project.company ? 'Da definire'
+                : project.company.isPartner ? ({ accepted:'Ha confermato', pending:'In attesa di conferma', declined:'Ha declinato', unassigned:'Partner del Master' }[project.company.status] || '')
+                : 'Azienda ospitante';
+            return `
+                <article class="mx-hero">
+                    <span class="eyebrow">${project.isProposer ? 'IL PROGETTO CHE HAI PROPOSTO' : 'IL TUO PROGETTO'} · ${escapeHtml((labels.type[project.type] || project.type).toUpperCase())}</span>
+                    <h3>${escapeHtml(project.title)}</h3>
+                    <div class="mx-meta">${[project.sector, project.location, labels.mode[project.workMode], project.deadline ? `scadenza ${new Date(project.deadline).toLocaleDateString('it-IT')}` : ''].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+                    <div class="mx-trio">
+                        <div class="mx-node">
+                            <div class="mx-face" style="background:var(--orange);color:white">${escapeHtml(initials(actor.name || 'Tu'))}</div>
+                            <span class="mx-role">STUDENTI</span>
+                            <strong>Tu${mates.length ? ` + ${mates.length}` : ''}</strong>
+                            <small>${mates.length ? mates.map(member => escapeHtml(member.name)).join(', ') : 'Per ora lavori da solo'}</small>
+                        </div>
+                        <div class="mx-node ${project.supervisor ? '' : 'todo'}">
+                            ${project.supervisor ? faceHtml(project.supervisor, 'person', 'mx-face') : '<div class="mx-face mx-none">?</div>'}
+                            <span class="mx-role">TUTOR</span>
+                            <strong>${project.supervisor ? escapeHtml(project.supervisor.name) : (project.tutorPending ? 'In attesa di risposta' : 'Da individuare')}</strong>
+                            <small>${project.supervisor?.role ? escapeHtml(project.supervisor.role) : project.supervisor ? 'Docente del Master' : 'Ti seguirà nel project work'}</small>
+                        </div>
+                        <div class="mx-node ${project.company && companyOk ? '' : 'todo'}">
+                            ${project.company ? faceHtml(project.company, 'company', 'mx-face') : '<div class="mx-face mx-none logo">?</div>'}
+                            <span class="mx-role">AZIENDA</span>
+                            <strong>${project.company ? escapeHtml(project.company.name) : 'Da definire'}</strong>
+                            <small>${escapeHtml(companyNote)}</small>
+                        </div>
+                    </div>
+                    <ol class="mx-steps">${steps.map(([label, done]) => `<li class="${done ? 'done' : ''}"><span>${done ? '✓' : ''}</span>${label}</li>`).join('')}</ol>
+                    <div class="mx-next"><strong>Prossimo passo.</strong> ${escapeHtml(nextStepText(project))}</div>
+                    ${projects.some(item => item.id === project.id) ? `<div class="mx-hero-actions"><button class="btn" data-mx-open="${escapeHtml(project.id)}">Vedi la scheda del progetto</button></div>` : ''}
+                </article>`;
+        }
+
+        function matchCard(project) {
+            const team = project.team;
+            const mine = Boolean(project.myStatus);
+            return `
+                <article class="mx-card ${mine ? 'me' : ''}" data-mx-open="${escapeHtml(project.id)}">
+                    <div class="mx-card-top"><span class="mx-type">${escapeHtml(labels.type[project.type] || project.type)}${mine ? ' · il tuo' : ''}</span><span class="mx-pill ${project.stage}">${escapeHtml(matchStageLabels[project.stage] || project.stage)}</span></div>
+                    <h4>${escapeHtml(project.title)}</h4>
+                    <div class="mx-row">${project.company ? faceHtml(project.company, 'company', 'mx-mini') : '<div class="mx-mini mx-none logo">?</div>'}<div><span>Azienda</span>${project.company ? `<strong>${escapeHtml(project.company.name)}</strong>` : '<strong class="mx-missing">Da definire</strong>'}</div></div>
+                    <div class="mx-row">${project.supervisor ? faceHtml(project.supervisor, 'person', 'mx-mini') : '<div class="mx-mini mx-none">?</div>'}<div><span>Tutor</span>${project.supervisor ? `<strong>${escapeHtml(project.supervisor.name)}</strong>` : `<strong class="mx-missing">${project.tutorPending ? 'Richiesta in attesa' : 'Da individuare'}</strong>`}</div></div>
+                    <div class="mx-team">
+                        ${team.length ? `<div class="mx-avatars">${team.slice(0, 4).map(member => `<i class="${member.isMe ? 'me' : ''}" title="${escapeHtml(member.name)}">${escapeHtml(initials(member.name))}</i>`).join('')}</div>
+                            <div class="mx-team-names">${team.map(member => `<b>${escapeHtml(member.isMe ? 'Tu' : member.name)}</b>${member.isProposer ? ' (proponente)' : ''}`).join(', ')}</div>`
+                            : '<div class="mx-team-names">Nessuno studente abbinato: <b>posto libero</b></div>'}
+                    </div>
+                </article>`;
+        }
+
+        function renderMatches() {
+            const grid = document.getElementById('project-grid');
+            document.querySelector('.results').style.display = 'none';
+            if (!matchesData) {
+                grid.innerHTML = '<div class="loading" style="grid-column:1/-1">Caricamento abbinamenti…</div>';
+                api('/api/projects/matches').then(data => { matchesData = data; renderMatches(); }).catch(error => {
+                    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Abbinamenti non disponibili</h2><p>${escapeHtml(error.message)}</p></div>`;
+                });
+                return;
+            }
+            const search = document.getElementById('search-input').value.trim().toLowerCase();
+            const type = document.getElementById('type-filter').value;
+            const accepted = matchesData.mine.filter(project => project.myStatus === 'accepted');
+            const pending = matchesData.mine.filter(project => ['submitted', 'reviewed'].includes(project.myStatus));
+            const all = matchesData.projects.filter(project => {
+                const haystack = [project.title, project.company?.name, project.supervisor?.name, project.sector, ...project.team.map(member => member.name)].join(' ').toLowerCase();
+                return (!search || haystack.includes(search)) && (!type || project.type === type);
+            });
+            const counts = all.reduce((acc, project) => ({ ...acc, [project.stage]: (acc[project.stage] || 0) + 1 }), {});
+            const visible = all.filter(project => !matchesStage || project.stage === matchesStage);
+            const filters = [['', `Tutti (${all.length})`], ...['matched', 'matching', 'open'].map(key => [key, `${matchStageLabels[key]} (${counts[key] || 0})`])];
+            const mineHtml = accepted.length
+                ? accepted.map(heroCard).join('')
+                : actor.role === 'student'
+                    ? `<div class="mx-empty"><div><h3>Non hai ancora un progetto abbinato.</h3><p>${pending.length ? 'Le tue candidature sono in valutazione: le trovi qui sotto.' : 'Esplora le proposte più affini al tuo profilo e candidati, oppure proponi tu un progetto.'}</p></div><button class="btn btn-primary" id="mx-go-recommended">Scopri i progetti per te</button></div>`
+                    : '<div class="mx-empty"><div><h3>Anteprima della vista studenti.</h3><p>Ogni studente vede qui in evidenza il proprio progetto, con tutor, azienda e compagni.</p></div></div>';
+            const pendingHtml = pending.length ? `
+                <div>
+                    <div class="mx-section-head"><div><span class="eyebrow">IN ATTESA</span><h2>Le tue candidature</h2></div></div>
+                    <div class="mx-pending">${pending.map(project => `<article data-mx-open="${escapeHtml(project.id)}"><span class="mx-pill matching">${escapeHtml(labels.status[project.myStatus] || project.myStatus)}</span><h4>${escapeHtml(project.title)}</h4><div class="mx-team-names">${escapeHtml(project.company?.name || '')}${project.supervisor ? ` · tutor ${escapeHtml(project.supervisor.name)}` : ''}</div></article>`).join('')}</div>
+                </div>` : '';
+            grid.innerHTML = `
+                <div class="mx">
+                    <div>
+                        <div class="mx-section-head"><div><span class="eyebrow">IL TUO MATCH</span><h2>Progetto, tutor e azienda</h2></div></div>
+                        ${mineHtml}
+                    </div>
+                    ${pendingHtml}
+                    <div>
+                        <div class="mx-section-head">
+                            <div><span class="eyebrow">LA CLASSE</span><h2>Tutti gli abbinamenti</h2><p>Chi lavora su cosa, con quale tutor e quale azienda.</p></div>
+                            <div class="mx-filters">${filters.map(([key, label]) => `<button data-mx-stage="${key}" class="${matchesStage === key ? 'active' : ''}">${escapeHtml(label)}</button>`).join('')}</div>
+                        </div>
+                        ${visible.length ? `<div class="mx-grid">${visible.map(matchCard).join('')}</div>` : '<div class="empty"><h2>Nessun progetto</h2><p>Prova a cambiare filtro o ricerca.</p></div>'}
+                    </div>
+                </div>`;
+            grid.querySelectorAll('[data-mx-stage]').forEach(button => button.addEventListener('click', () => { matchesStage = button.dataset.mxStage; renderMatches(); }));
+            grid.querySelectorAll('[data-mx-open]').forEach(element => element.addEventListener('click', event => {
+                event.stopPropagation();
+                if (projects.some(item => item.id === element.dataset.mxOpen)) openProject(element.dataset.mxOpen);
+            }));
+            document.getElementById('mx-go-recommended')?.addEventListener('click', () => {
+                currentView = 'recommended';
+                document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
+                renderProjects();
+            });
         }
 
         // ---------- Dashboard matching ----------
@@ -1129,6 +1350,18 @@
                 } else if (profile?.isComplete) {
                     document.querySelector('#profile-panel h2').textContent = 'Profilo pronto per il matching.';
                     document.querySelector('#profile-panel p').textContent = `${profile.skills.length} competenze e ${profile.interests.length} interessi contribuiscono al tuo punteggio.`;
+                }
+                if (actor.role === 'student' && !query.get('view')) {
+                    // Chi ha già un progetto abbinato atterra sulla vista Abbinamenti.
+                    matchesData = await api('/api/projects/matches').catch(() => null);
+                    if (matchesData?.mine?.some(project => project.myStatus === 'accepted')) {
+                        currentView = 'matches';
+                        document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
+                    }
+                }
+                if (query.get('view') === 'matches') {
+                    currentView = 'matches';
+                    document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
                 }
                 if (canSeeDashboard()) {
                     document.getElementById('dashboard-tab').style.display = '';

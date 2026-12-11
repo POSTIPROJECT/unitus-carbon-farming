@@ -12179,6 +12179,114 @@ app.get('/api/projects/dashboard', requireProjectMember, async (req, res) => {
   }
 });
 
+// Vista "Abbinamenti" per gli studenti: progetti pubblicati (più i propri)
+// con tutor, azienda e compagni di progetto. Niente email né punteggi altrui.
+app.get('/api/projects/matches', requireProjectMember, async (req, res) => {
+  if (!ensurePool(res)) return;
+  const actor = req.projectActor;
+  const userId = actor.userId || null;
+  try {
+    const { rows: projectRows } = await pool.query(`
+      SELECT o.id, o.title, o.type, o.organization, o.organization_type AS "organizationType",
+             o.sector, o.location, o.work_mode AS "workMode", o.deadline, o.description,
+             o.skills, o.is_published AS "isPublished",
+             o.created_by_user_id AS "createdByUserId",
+             o.partner_id AS "partnerId", p.name AS "partnerName", p.logo_url AS "partnerLogoUrl",
+             o.partner_status AS "partnerStatus", o.partner_user_id AS "partnerUserId",
+             f.id AS "supervisorId", f.photo_url AS "supervisorPhotoUrl", f.role AS "supervisorRole",
+             COALESCE(NULLIF(TRIM(CONCAT(COALESCE(f.first_name, ''), ' ', COALESCE(f.last_name, ''))), ''), f.name) AS "supervisorName"
+        FROM network_opportunities o
+        LEFT JOIN faculty f ON f.id = o.supervisor_teacher_id
+        LEFT JOIN partners p ON p.id = o.partner_id
+       WHERE o.is_published = TRUE
+          OR ($1::uuid IS NOT NULL AND (
+                o.created_by_user_id = $1
+                OR EXISTS (SELECT 1 FROM network_opportunity_applications a
+                            WHERE a.opportunity_id = o.id AND a.user_id = $1 AND a.status <> 'withdrawn')))
+       ORDER BY o.title ASC
+    `, [userId]);
+
+    const ids = projectRows.map((row) => row.id);
+    const [applicationsRes, tutorRes] = ids.length ? await Promise.all([
+      pool.query(`
+        SELECT a.opportunity_id AS "projectId", a.user_id AS "userId", a.status,
+               u.first_name AS "firstName", u.last_name AS "lastName"
+          FROM network_opportunity_applications a
+          JOIN users u ON u.id = a.user_id
+         WHERE a.opportunity_id = ANY($1::uuid[]) AND a.status <> 'withdrawn'
+         ORDER BY u.last_name ASC NULLS LAST, u.first_name ASC NULLS LAST
+      `, [ids]),
+      pool.query(`
+        SELECT opportunity_id AS "projectId", status
+          FROM project_tutor_requests
+         WHERE opportunity_id = ANY($1::uuid[])
+      `, [ids])
+    ]) : [{ rows: [] }, { rows: [] }];
+
+    const projects = projectRows.map((row) => buildStudentMatchItem(
+      row,
+      applicationsRes.rows.filter((item) => item.projectId === row.id),
+      tutorRes.rows.filter((item) => item.projectId === row.id),
+      userId
+    ));
+    res.json({
+      generatedAt: new Date().toISOString(),
+      mine: projects.filter((project) => project.myStatus),
+      projects
+    });
+  } catch (error) {
+    console.error('Project matches error:', error);
+    res.status(500).json({ error: 'Errore nel caricamento degli abbinamenti' });
+  }
+});
+
+function buildStudentMatchItem(row, applications, tutorRequests, userId) {
+  const team = applications
+    .filter((item) => item.status === 'accepted')
+    .map((item) => ({
+      name: personName(item.firstName, item.lastName, 'Studente'),
+      isProposer: Boolean(row.createdByUserId && row.createdByUserId === item.userId),
+      isMe: Boolean(userId && item.userId === userId)
+    }));
+  const mine = userId ? applications.find((item) => item.userId === userId) : null;
+  const isProposer = Boolean(userId && row.createdByUserId === userId);
+  const partnerStatus = row.partnerId ? (row.partnerUserId ? (row.partnerStatus || 'pending') : 'unassigned') : null;
+  const supervisor = row.supervisorId ? {
+    name: row.supervisorName || 'Docente',
+    photoUrl: row.supervisorPhotoUrl || null,
+    role: row.supervisorRole || null
+  } : null;
+  const hasTeam = team.length > 0;
+  const partnerOk = !row.partnerId || ['accepted', 'unassigned'].includes(partnerStatus);
+  const stage = !row.isPublished ? 'draft'
+    : supervisor && hasTeam && partnerOk ? 'matched'
+    : (applications.length || tutorRequests.some((item) => item.status === 'pending')) ? 'matching'
+    : 'open';
+  return {
+    id: row.id,
+    title: row.title,
+    type: row.type || 'altro',
+    organization: row.organization || null,
+    organizationType: row.organizationType || 'external',
+    sector: row.sector || null,
+    location: row.location || null,
+    workMode: row.workMode || 'flexible',
+    deadline: row.deadline || null,
+    summary: row.description ? String(row.description).slice(0, 280) : null,
+    skills: Array.isArray(row.skills) ? row.skills.slice(0, 6) : [],
+    isPublished: Boolean(row.isPublished),
+    stage,
+    supervisor,
+    tutorPending: !supervisor && tutorRequests.some((item) => item.status === 'pending'),
+    company: row.partnerId
+      ? { name: row.partnerName || row.organization || 'Azienda', logoUrl: row.partnerLogoUrl || null, isPartner: true, status: partnerStatus }
+      : (row.organization ? { name: row.organization, logoUrl: null, isPartner: false, status: null } : null),
+    team,
+    myStatus: mine ? mine.status : (isProposer ? 'accepted' : null),
+    isProposer
+  };
+}
+
 app.post('/api/projects', requireProjectMember, async (req, res) => {
   if (!ensurePool(res)) return;
   const actor = req.projectActor;
