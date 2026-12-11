@@ -452,3 +452,104 @@ test('la pagina Progetti è integrata nelle aree studenti e docenti', () => {
   assert.match(projectPage, /\['student', 'teacher', 'guest', 'admin'\]\.includes\(actor\.role\)/);
   assert.match(projectPage, /Referente ospite/);
 });
+
+test('GET /api/projects/dashboard riassume il matching studente–docente–partner per il docente', async (t) => {
+  const teacherId = '22222222-2222-4222-8222-222222222222';
+  const queries = [];
+  apiModule.__setPool({
+    async query(sql, params = []) {
+      const statement = String(sql).replace(/\s+/g, ' ').trim();
+      queries.push(statement);
+      if (statement.includes('FROM network_opportunities o')) {
+        assert.equal(params[0], false);
+        assert.equal(params[1], teacherId);
+        return {
+          rows: [
+            {
+              id: 'p1', title: 'Carbonio nei suoli', type: 'tesi', organization: 'Terre Unitus',
+              organizationType: 'partner', skills: ['MRV', 'GIS'], interests: ['suolo'],
+              workMode: 'hybrid', isPublished: true, acceptsApplications: true,
+              partnerId: 'partner-1', partnerName: 'Terre Unitus', partnerUserId: 'guest-1',
+              partnerStatus: 'accepted', partnerUserName: 'Rita Verdi',
+              supervisorId: teacherId, supervisorName: 'Mario Rossi', canManage: true
+            },
+            {
+              id: 'p2', title: 'Biochar in vigneto', type: 'lavoro', organization: 'Cantina Sud',
+              organizationType: 'partner', skills: ['LCA'], interests: [],
+              workMode: 'remote', isPublished: true, acceptsApplications: true,
+              partnerId: null, supervisorId: null, canManage: false
+            }
+          ]
+        };
+      }
+      if (statement.includes('FROM network_opportunity_applications a')) {
+        assert.deepEqual(params[0], ['p1', 'p2']);
+        return {
+          rows: [
+            { projectId: 'p1', id: 'a1', status: 'accepted', userId: 's1', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', skills: ['MRV'], interests: ['suolo'] },
+            { projectId: 'p2', id: 'a2', status: 'submitted', userId: 's2', firstName: 'Alan', lastName: 'Turing', email: 'alan@example.com', skills: [], interests: [] }
+          ]
+        };
+      }
+      if (statement.includes('FROM project_tutor_requests r')) {
+        return { rows: [{ projectId: 'p2', id: 'r1', status: 'pending', requestType: 'student_tutor', teacherId: 't2', teacherName: 'Lucia Bianchi' }] };
+      }
+      if (statement.includes('FROM users u JOIN network_profiles np')) {
+        return {
+          rows: [
+            { userId: 's1', firstName: 'Ada', lastName: 'Lovelace', skills: ['MRV'], interests: ['suolo'] },
+            { userId: 's3', firstName: 'Grace', lastName: 'Hopper', skills: ['lca'], interests: [] },
+            { userId: 's4', firstName: 'Nessun', lastName: 'Match', skills: ['Python'], interests: [] }
+          ]
+        };
+      }
+      throw new Error(`Query inattesa: ${statement}`);
+    }
+  });
+  t.after(() => apiModule.__setPool(null));
+
+  const layer = findRoute('/api/projects/dashboard', 'get');
+  assert.ok(layer, 'route GET /api/projects/dashboard non trovata');
+  const req = { headers: tokenHeaders({ id: teacherId, email: 'mario@example.com', name: 'Mario Rossi', role: 'teacher' }) };
+  const res = createJsonRes();
+  await runRoute(layer, req, res);
+
+  assert.equal(res.statusCode, 200);
+  const [p1, p2] = res.body.projects;
+  assert.equal(p1.stage, 'matched');
+  assert.equal(p1.students[0].email, 'ada@example.com');
+  assert.equal(p1.partner.status, 'accepted');
+  assert.deepEqual(p1.suggestions, []);
+  assert.equal(p2.stage, 'matching');
+  assert.equal(p2.students[0].email, null, 'email nascosta sui progetti non seguiti');
+  assert.deepEqual(p2.gaps.sort(), ['no_partner', 'no_student', 'no_supervisor']);
+  assert.deepEqual(p2.suggestions.map((item) => item.name), ['Grace Hopper']);
+  assert.equal(res.body.summary.matched, 1);
+  assert.equal(res.body.summary.studentsAssigned, 1);
+  assert.equal(res.body.summary.applicationsPending, 1);
+  assert.equal(res.body.summary.tutorRequestsPending, 1);
+  assert.equal(res.body.teachers.find((item) => item.id === teacherId).supervised, 1);
+  assert.equal(res.body.teachers.find((item) => item.id === 't2').pendingTutorRequests, 1);
+  assert.equal(res.body.partners[0].accepted, 1);
+});
+
+test('GET /api/projects/dashboard non è accessibile agli studenti', async (t) => {
+  apiModule.__setPool({ async query() { throw new Error('nessuna query attesa'); } });
+  t.after(() => apiModule.__setPool(null));
+  const layer = findRoute('/api/projects/dashboard', 'get');
+  const req = { headers: tokenHeaders({ userId: '11111111-1111-4111-8111-111111111111', role: 'student' }) };
+  const res = createJsonRes();
+  await runRoute(layer, req, res);
+  assert.equal(res.statusCode, 403);
+});
+
+test('la dashboard matching è raggiungibile da docenti e admin', () => {
+  const projectPage = fs.readFileSync(path.join(__dirname, '..', 'learn', 'projects.html'), 'utf8');
+  const teacherDashboard = fs.readFileSync(path.join(__dirname, '..', 'teachers', 'index.html'), 'utf8');
+  const adminDashboard = fs.readFileSync(path.join(__dirname, '..', 'admin', 'index.html'), 'utf8');
+  assert.match(projectPage, /data-view="dashboard"/);
+  assert.match(projectPage, /\/api\/projects\/dashboard/);
+  assert.match(projectPage, /localStorage\.getItem\('adminToken'\)/);
+  assert.match(teacherDashboard, /projects\.html\?role=teacher&view=dashboard/);
+  assert.match(adminDashboard, /projects\.html\?role=admin&view=dashboard/);
+});

@@ -170,6 +170,45 @@
             .modal { padding:24px 18px; }
         }
 
+        /* Dashboard matching (docenti e coordinamento) */
+        .dash { grid-column:1/-1; display:grid; gap:16px; }
+        .dash-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+        .dash-kpi { background:white; border:1px solid var(--line); border-radius:16px; padding:14px 16px; }
+        .dash-kpi strong { display:block; font:700 26px/1 'Inter',system-ui,sans-serif; color:var(--forest); }
+        .dash-kpi span { display:block; color:var(--muted); font-size:11px; margin-top:6px; }
+        .dash-kpi.warn strong { color:#b4541c; }
+        .dash-stages { display:flex; flex-wrap:wrap; gap:8px; }
+        .dash-stages button { border:1px solid var(--line); background:white; border-radius:999px; padding:7px 13px; font-size:11px; font-weight:700; color:var(--muted); cursor:pointer; }
+        .dash-stages button.active { background:var(--forest); border-color:var(--forest); color:white; }
+        .dash-card { background:white; border:1px solid var(--line); border-radius:18px; padding:18px; overflow:auto; }
+        .dash-card h3 { margin:0 0 12px; font-size:14px; }
+        .dash-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+        .dash-head h3 { margin:0; }
+        .dash-table { width:100%; border-collapse:collapse; font-size:12px; min-width:820px; }
+        .dash-table th { text-align:left; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:8px 10px; border-bottom:1px solid var(--line); }
+        .dash-table td { padding:12px 10px; border-bottom:1px solid #eef1ec; vertical-align:top; line-height:1.45; }
+        .dash-table tr:last-child td { border-bottom:0; }
+        .dash-title { font-weight:700; color:var(--ink); }
+        .dash-sub { color:var(--muted); font-size:11px; }
+        .dash-missing { color:#b4541c; font-size:11px; font-weight:600; }
+        .chip { display:inline-block; padding:3px 8px; border-radius:999px; font-size:10px; font-weight:700; margin:2px 4px 2px 0; background:#edf1ea; color:#52655d; white-space:nowrap; }
+        .chip.ok { background:#e3f1e5; color:#2c6b3c; }
+        .chip.wait { background:#fff4d8; color:#9b6510; }
+        .chip.no { background:#fde8e1; color:#a8401c; }
+        .chip.suggest { background:var(--orange-soft); color:#a94c20; }
+        .stage { display:inline-block; padding:4px 9px; border-radius:999px; font-size:10px; font-weight:800; white-space:nowrap; }
+        .dash-table a { color:var(--forest); font-size:11px; }
+        .stage.draft { background:#f1f1ef; color:#6b6b66; }
+        .stage.open { background:#e8f0f6; color:#33607a; }
+        .stage.matching { background:#fff4d8; color:#9b6510; }
+        .stage.matched { background:#e3f1e5; color:#2c6b3c; }
+        .dash-side { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+        .dash-mini { width:100%; border-collapse:collapse; font-size:12px; }
+        .dash-mini th { text-align:left; color:var(--muted); font-size:10px; text-transform:uppercase; padding:6px 8px; border-bottom:1px solid var(--line); }
+        .dash-mini td { padding:8px; border-bottom:1px solid #eef1ec; }
+        .dash-note { color:var(--muted); font-size:11px; line-height:1.5; margin:0; }
+        @media(max-width:800px) { .dash-side { grid-template-columns:1fr; } }
+
         /* Allineamento al portale studenti: stesso header verde, griglia e card del dashboard. */
         body { background:var(--gray-100, #f3f4f6); color:var(--gray-900, #1c1c1c); font-family:'Inter',system-ui,sans-serif; }
         .topbar { min-height:0; padding:22px 24px; background:linear-gradient(135deg,rgba(27,58,45,.94),rgba(44,122,75,.88)); border-bottom:0; box-shadow:0 10px 40px rgba(27,58,45,.25); position:static; backdrop-filter:none; }
@@ -283,6 +322,7 @@
                         <button data-view="all" role="tab">Tutti i progetti</button>
                         <button data-view="saved" role="tab">Salvati <span id="saved-count">0</span></button>
                         <button data-view="managed" role="tab" id="managed-tab" style="display:none">Da me seguiti</button>
+                        <button data-view="dashboard" role="tab" id="dashboard-tab" style="display:none">Dashboard matching</button>
                     </div>
                     <label class="search">
                         <span aria-hidden="true">⌕</span>
@@ -377,13 +417,16 @@
     <script>
         const query = new URLSearchParams(window.location.search);
         const preferTeacher = query.get('role') === 'teacher';
+        const preferAdmin = query.get('role') === 'admin';
         const teacherToken = localStorage.getItem('teacherToken');
         const learnToken = localStorage.getItem('learnToken');
-        const authToken = preferTeacher ? teacherToken : (learnToken || teacherToken);
-        const authSource = preferTeacher && teacherToken ? 'teacher' : (learnToken ? 'student' : 'teacher');
+        const adminToken = localStorage.getItem('adminToken');
+        const authToken = preferAdmin ? adminToken : preferTeacher ? teacherToken : (learnToken || teacherToken);
+        const authSource = preferAdmin ? 'admin' : preferTeacher && teacherToken ? 'teacher' : (learnToken ? 'student' : 'teacher');
+        const loginUrl = authSource === 'admin' ? '/login-admin.html' : authSource === 'teacher' ? '/teachers/' : '/learn/login.html';
 
         if (!authToken) {
-            window.location.href = preferTeacher ? '/teachers/' : '/learn/login.html';
+            window.location.href = preferAdmin ? '/login-admin.html' : preferTeacher ? '/teachers/' : '/learn/login.html';
         }
 
         let actor = { role: authSource };
@@ -460,8 +503,8 @@
             });
             const payload = await response.json().catch(() => ({}));
             if (response.status === 401) {
-                localStorage.removeItem(authSource === 'teacher' ? 'teacherToken' : 'learnToken');
-                window.location.href = authSource === 'teacher' ? '/teachers/' : '/learn/login.html';
+                if (authSource !== 'admin') localStorage.removeItem(authSource === 'teacher' ? 'teacherToken' : 'learnToken');
+                window.location.href = loginUrl;
                 return null;
             }
             if (!response.ok) throw new Error(payload.error || 'Operazione non riuscita');
@@ -472,6 +515,8 @@
             const nav = document.getElementById('main-nav');
             if (actor.role === 'teacher') {
                 nav.innerHTML = '<a href="/teachers/">Pannello docenti</a><a href="/learn/projects.html?role=teacher" class="active">Progetti</a>';
+            } else if (actor.role === 'admin') {
+                nav.innerHTML = '<a href="/admin/index.html#projects">Pannello admin</a><a href="/learn/projects.html?role=admin" class="active">Progetti</a>';
             } else {
                 nav.innerHTML = [
                     ['Dashboard','/learn/index.html'], ['Calendario','/learn/calendar.html'],
@@ -550,6 +595,8 @@
         }
 
         function renderProjects() {
+            if (currentView === 'dashboard') { renderDashboard(); return; }
+            document.querySelector('.results').style.display = '';
             const visible = filteredProjects();
             document.getElementById('results-count').textContent = `${visible.length} ${visible.length === 1 ? 'progetto' : 'progetti'}`;
             document.getElementById('saved-count').textContent = saved.length;
@@ -730,8 +777,185 @@
             }
         }
 
+        // ---------- Dashboard matching ----------
+        let dashboard = null;
+        let dashboardStage = '';
+        const stageLabels = { draft:'Bozza', open:'Aperto', matching:'In matching', matched:'Abbinato' };
+        const studentStatusClass = { accepted:'ok', submitted:'wait', reviewed:'wait', declined:'no' };
+        const partnerStatus = { accepted:['ok','Ha accettato'], pending:['wait','In attesa del referente'], declined:['no','Ha rifiutato'], unassigned:['', 'Referente da assegnare'] };
+        const tutorStatus = { accepted:['ok','accettata'], pending:['wait','in attesa'], declined:['no','rifiutata'] };
+
+        function canSeeDashboard() {
+            return ['teacher', 'admin'].includes(actor.role);
+        }
+
+        async function loadDashboard(force = false) {
+            if (dashboard && !force) return dashboard;
+            dashboard = await api('/api/projects/dashboard');
+            return dashboard;
+        }
+
+        function filteredDashboardProjects() {
+            const search = document.getElementById('search-input').value.trim().toLowerCase();
+            const type = document.getElementById('type-filter').value;
+            const organization = document.getElementById('organization-filter').value;
+            const mode = document.getElementById('mode-filter').value;
+            return (dashboard?.projects || []).filter(project => {
+                const haystack = [project.title, project.organization, project.sector, project.supervisor?.name, project.partner?.name,
+                    ...project.students.map(item => item.name), ...(project.skills || []), ...(project.interests || [])].join(' ').toLowerCase();
+                return (!dashboardStage || project.stage === dashboardStage)
+                    && (!search || haystack.includes(search))
+                    && (!type || project.type === type)
+                    && (!organization || project.organizationType === organization)
+                    && (!mode || project.workMode === mode);
+            });
+        }
+
+        function dashStudentCell(project) {
+            const students = project.students.map(student => {
+                const label = labels.status[student.status] || student.status;
+                const contact = student.email ? ` · <a href="mailto:${escapeHtml(student.email)}">email</a>` : '';
+                return `<div><span class="chip ${studentStatusClass[student.status] || ''}">${escapeHtml(label)}</span>${escapeHtml(student.name)}${student.matchScore !== null ? ` <span class="dash-sub">${student.matchScore}%</span>` : ''}${contact}</div>`;
+            }).join('');
+            const suggestions = project.suggestions.length
+                ? `<div class="dash-sub" style="margin-top:6px">Suggeriti: ${project.suggestions.map(item => `<span class="chip suggest" title="${escapeHtml(item.matched.join(', '))}">${escapeHtml(item.name)} · ${item.matchScore}%</span>`).join('')}</div>`
+                : '';
+            return (students || '<span class="dash-missing">Nessuno studente</span>') + suggestions;
+        }
+
+        function dashTeacherCell(project) {
+            const supervisor = project.supervisor
+                ? `<div class="dash-title">${escapeHtml(project.supervisor.name)}</div>`
+                : '<div class="dash-missing">Docente da individuare</div>';
+            const requests = project.tutorRequests
+                .filter(request => !(project.supervisor && request.teacherId === project.supervisor.id && request.status === 'accepted'))
+                .map(request => {
+                    const [cls, text] = tutorStatus[request.status] || ['', request.status];
+                    const who = request.requestType === 'teacher_tutor' ? 'si è proposto' : 'richiesta tutor';
+                    return `<div class="dash-sub"><span class="chip ${cls}">${escapeHtml(text)}</span>${escapeHtml(request.teacherName)} · ${who}</div>`;
+                }).join('');
+            return supervisor + requests;
+        }
+
+        function dashPartnerCell(project) {
+            if (!project.partner) {
+                return `<div>${escapeHtml(project.organization || '—')}</div><div class="dash-sub">${escapeHtml(labels.organization[project.organizationType] || '')}</div>${project.gaps.includes('no_partner') ? '<div class="dash-missing">Partner non collegato</div>' : ''}`;
+            }
+            const [cls, text] = partnerStatus[project.partner.status] || ['', project.partner.status];
+            return `<div class="dash-title">${escapeHtml(project.partner.name)}</div>${project.partner.referentName ? `<div class="dash-sub">${escapeHtml(project.partner.referentName)}</div>` : ''}<span class="chip ${cls}">${escapeHtml(text)}</span>`;
+        }
+
+        function renderDashboard() {
+            const grid = document.getElementById('project-grid');
+            document.querySelector('.results').style.display = 'none';
+            if (!dashboard) {
+                grid.innerHTML = '<div class="loading" style="grid-column:1/-1">Caricamento dashboard…</div>';
+                loadDashboard().then(renderDashboard).catch(error => {
+                    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Dashboard non disponibile</h2><p>${escapeHtml(error.message)}</p></div>`;
+                });
+                return;
+            }
+            const summary = dashboard.summary;
+            const visible = filteredDashboardProjects();
+            const kpis = [
+                [summary.published, 'progetti pubblicati'],
+                [summary.matched, 'abbinati (studente + docente)'],
+                [summary.studentsAssigned, 'studenti abbinati'],
+                [summary.applicationsPending, 'candidature da valutare', summary.applicationsPending > 0],
+                [summary.tutorRequestsPending, 'richieste tutor in attesa', summary.tutorRequestsPending > 0],
+                [summary.gaps.noSupervisor, 'senza docente', summary.gaps.noSupervisor > 0]
+            ];
+            const stageCounts = dashboard.projects.reduce((acc, project) => ({ ...acc, [project.stage]: (acc[project.stage] || 0) + 1 }), {});
+            const stages = [['', `Tutti (${dashboard.projects.length})`], ...['open','matching','matched','draft'].map(key => [key, `${stageLabels[key]} (${stageCounts[key] || 0})`])];
+            const rows = visible.map(project => `
+                <tr>
+                    <td><div class="dash-title">${escapeHtml(project.title)}</div>
+                        <div class="dash-sub">${escapeHtml([labels.type[project.type], project.sector, project.deadline ? `scad. ${new Date(project.deadline).toLocaleDateString('it-IT')}` : null].filter(Boolean).join(' · '))}</div>
+                        ${(project.skills || []).slice(0,4).map(skill => `<span class="chip">${escapeHtml(skill)}</span>`).join('')}</td>
+                    <td>${dashStudentCell(project)}</td>
+                    <td>${dashTeacherCell(project)}</td>
+                    <td>${dashPartnerCell(project)}</td>
+                    <td><span class="stage ${project.stage}">${stageLabels[project.stage]}</span>
+                        ${project.canManage ? `<div style="margin-top:8px"><button class="btn" style="min-height:30px;font-size:10px" data-dash-open="${escapeHtml(project.id)}">Gestisci</button></div>` : ''}</td>
+                </tr>`).join('');
+            const teachers = dashboard.teachers.length
+                ? `<table class="dash-mini"><thead><tr><th>Docente</th><th>Progetti</th><th>Studenti</th><th>Richieste</th></tr></thead><tbody>${dashboard.teachers.map(item => `<tr><td>${escapeHtml(item.name)}</td><td>${item.supervised}</td><td>${item.studentsAccepted}</td><td>${item.pendingTutorRequests ? `<span class="chip wait">${item.pendingTutorRequests}</span>` : '0'}</td></tr>`).join('')}</tbody></table>`
+                : '<p class="dash-note">Nessun docente ancora assegnato ai progetti.</p>';
+            const partnersTable = dashboard.partners.length
+                ? `<table class="dash-mini"><thead><tr><th>Partner</th><th>Progetti</th><th>Confermati</th><th>Studenti</th></tr></thead><tbody>${dashboard.partners.map(item => `<tr><td>${escapeHtml(item.name)}</td><td>${item.projects}</td><td>${item.accepted}${item.pending ? ` <span class="chip wait">${item.pending} in attesa</span>` : ''}</td><td>${item.students}</td></tr>`).join('')}</tbody></table>`
+                : '<p class="dash-note">Nessun partner ancora collegato ai progetti.</p>';
+
+            grid.innerHTML = `
+                <div class="dash">
+                    <div class="dash-kpis">${kpis.map(([value, label, warn]) => `<div class="dash-kpi${warn ? ' warn' : ''}"><strong>${value}</strong><span>${label}</span></div>`).join('')}</div>
+                    <div class="dash-card">
+                        <div class="dash-head">
+                            <h3>Matching studente · docente · azienda</h3>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                                <button class="btn" id="dash-refresh">Aggiorna</button>
+                                <button class="btn btn-primary" id="dash-export">Esporta CSV</button>
+                            </div>
+                        </div>
+                        <div class="dash-stages" style="margin-bottom:12px">${stages.map(([key, label]) => `<button data-dash-stage="${key}" class="${dashboardStage === key ? 'active' : ''}">${escapeHtml(label)}</button>`).join('')}</div>
+                        ${visible.length ? `<table class="dash-table"><thead><tr><th style="width:26%">Progetto</th><th style="width:26%">Studenti</th><th style="width:19%">Docente</th><th style="width:18%">Azienda / partner</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table>`
+                            : '<p class="dash-note">Nessun progetto corrisponde ai filtri.</p>'}
+                        <p class="dash-note" style="margin-top:12px">I suggeriti sono studenti con profilo Network visibile che hanno competenze o interessi in comune con il progetto e non si sono ancora candidati. Le email degli studenti sono visibili solo sui progetti che segui.</p>
+                    </div>
+                    <div class="dash-side">
+                        <div class="dash-card"><h3>Docenti e progetti seguiti</h3>${teachers}</div>
+                        <div class="dash-card"><h3>Aziende e partner</h3>${partnersTable}</div>
+                    </div>
+                    <p class="dash-note">Aggiornata alle ${new Date(dashboard.generatedAt).toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' })}.</p>
+                </div>`;
+
+            grid.querySelectorAll('[data-dash-stage]').forEach(button => button.addEventListener('click', () => {
+                dashboardStage = button.dataset.dashStage;
+                renderDashboard();
+            }));
+            grid.querySelectorAll('[data-dash-open]').forEach(button => button.addEventListener('click', () => {
+                const project = dashboard.projects.find(item => item.id === button.dataset.dashOpen);
+                if (project) loadApplications(project);
+            }));
+            document.getElementById('dash-refresh').addEventListener('click', async () => {
+                dashboard = null;
+                renderDashboard();
+            });
+            document.getElementById('dash-export').addEventListener('click', () => exportDashboardCsv(visible));
+        }
+
+        function exportDashboardCsv(rows) {
+            const cell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+            const header = ['Progetto','Tipologia','Stato','Organizzazione','Partner','Stato partner','Referente partner','Docente supervisore','Richieste tutor','Studenti (stato)','Suggeriti','Competenze'];
+            const lines = rows.map(project => [
+                project.title,
+                labels.type[project.type] || project.type,
+                stageLabels[project.stage],
+                project.organization,
+                project.partner?.name || '',
+                project.partner ? (partnerStatus[project.partner.status]?.[1] || project.partner.status) : '',
+                project.partner?.referentName || '',
+                project.supervisor?.name || '',
+                project.tutorRequests.map(request => `${request.teacherName} (${tutorStatus[request.status]?.[1] || request.status})`).join('; '),
+                project.students.map(student => `${student.name} (${labels.status[student.status] || student.status})`).join('; '),
+                project.suggestions.map(item => `${item.name} ${item.matchScore}%`).join('; '),
+                (project.skills || []).join(', ')
+            ].map(cell).join(';'));
+            const blob = new Blob(['﻿' + [header.map(cell).join(';'), ...lines].join('\n')], { type:'text/csv;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `matching-progetti-${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        }
+
         function openModal(id) { document.getElementById(id).classList.add('open'); }
-        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+            if (id === 'applications-backdrop' && currentView === 'dashboard') {
+                dashboard = null;
+                renderDashboard();
+            }
+        }
         function bindCloseButtons() {
             document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => closeModal(button.dataset.close));
         }
@@ -790,6 +1014,7 @@
         document.getElementById('sidebar-propose-btn').addEventListener('click', () => openModal('proposal-backdrop'));
         document.getElementById('proposal-partner').addEventListener('change', (event) => loadPartnerUsers(event.target.value));
         document.getElementById('logout-btn').addEventListener('click', () => {
+            if (actor.role === 'admin') { window.location.href = '/admin/index.html#projects'; return; }
             if (actor.role === 'teacher') localStorage.removeItem('teacherToken');
             else {
                 localStorage.removeItem('learnToken');
@@ -828,6 +1053,13 @@
                 } else if (profile?.isComplete) {
                     document.querySelector('#profile-panel h2').textContent = 'Profilo pronto per il matching.';
                     document.querySelector('#profile-panel p').textContent = `${profile.skills.length} competenze e ${profile.interests.length} interessi contribuiscono al tuo punteggio.`;
+                }
+                if (canSeeDashboard()) {
+                    document.getElementById('dashboard-tab').style.display = '';
+                    if (query.get('view') === 'dashboard') {
+                        currentView = 'dashboard';
+                        document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
+                    }
                 }
                 updateMetrics();
                 renderProjects();
