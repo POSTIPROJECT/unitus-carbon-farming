@@ -670,7 +670,7 @@
                             <span class="status-badge ${request.status === 'accepted' ? 'status-approved' : request.status === 'declined' ? 'status-rejected' : 'status-pending'}">${request.status === 'accepted' ? 'Accettata' : request.status === 'declined' ? 'Rifiutata' : 'In attesa'}</span>
                         </div>
                         <p style="margin:8px 0; color:var(--gray-600);">Richiesta da <strong>${escapeHtml(request.student.fullName)}</strong>${request.student.email ? ` · ${escapeHtml(request.student.email)}` : ''}</p>
-                        <p style="margin:8px 0; color:var(--gray-700);">${escapeHtml(request.message || 'Lo studente ti ha selezionato come tutor del progetto.')}</p>
+                        <p style="margin:8px 0; color:var(--gray-700);">${escapeHtml(request.message || (request.requestType === 'coordinator_tutor' ? 'Il coordinamento del Master ti propone come tutor del progetto.' : 'Lo studente ti ha selezionato come tutor del progetto.'))}</p>
                         <p style="margin:8px 0; color:var(--gray-500); font-size:13px;">${escapeHtml(request.organization || '')}</p>
                         ${request.canRespond ? `<div style="display:flex; gap:8px; margin-top:12px;"><button class="btn-sm btn-green" data-tutor-response="${escapeHtml(request.id)}" data-status="accepted">Accetta richiesta</button><button class="btn-sm btn-gray" data-tutor-response="${escapeHtml(request.id)}" data-status="declined">Rifiuta</button><a class="btn-sm btn-gray" href="/learn/projects.html?role=teacher" style="text-decoration:none;">Apri progetti</a></div>` : ''}
                     </article>`).join('');
