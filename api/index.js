@@ -11985,6 +11985,7 @@ app.get('/api/projects/dashboard', requireProjectMember, async (req, res) => {
              o.skills, o.interests, o.work_mode AS "workMode", o.deadline,
              o.is_published AS "isPublished", o.accepts_applications AS "acceptsApplications",
              o.created_at AS "createdAt", o.updated_at AS "updatedAt",
+             o.created_by_user_id AS "createdByUserId",
              o.partner_id AS "partnerId", p.name AS "partnerName", p.partner_type AS "partnerType",
              o.partner_status AS "partnerStatus", o.partner_user_id AS "partnerUserId",
              COALESCE(NULLIF(TRIM(CONCAT(COALESCE(pu.first_name, ''), ' ', COALESCE(pu.last_name, ''))), ''), pu.email) AS "partnerUserName",
@@ -12055,6 +12056,7 @@ app.get('/api/projects/dashboard', requireProjectMember, async (req, res) => {
           name: personName(item.firstName, item.lastName, 'Studente'),
           email: showContacts ? (item.email || null) : null,
           status: item.status,
+          isProposer: Boolean(row.createdByUserId && row.createdByUserId === item.userId),
           matchScore: match.score,
           matched: match.matched
         };
@@ -12259,6 +12261,15 @@ app.post('/api/projects', requireProjectMember, async (req, res) => {
       creatorUserId
     ]);
 
+    // Lo studente che propone il progetto ne fa parte: compare subito nel matching.
+    if (actor.role === 'student' && actor.userId && rows[0]?.id) {
+      await pool.query(`
+        INSERT INTO network_opportunity_applications (opportunity_id, user_id, message, status)
+        VALUES ($1, $2, 'Proponente del progetto', 'accepted')
+        ON CONFLICT (opportunity_id, user_id) DO NOTHING
+      `, [rows[0].id, actor.userId]);
+    }
+
     if (actor.role === 'student' && selectedTeacherId && rows[0]?.id) {
       await pool.query(`
         INSERT INTO project_tutor_requests
@@ -12327,14 +12338,24 @@ app.post('/api/projects/:id/tutor-requests', requireProjectMember, async (req, r
     : normalizeProjectTeacherId(req.body?.teacherId);
   const message = normalizeNetworkText(req.body?.message, 1000);
 
-  if (!['student', 'teacher'].includes(actor.role) || !teacherId) {
-    return res.status(403).json({ error: 'Solo studenti e docenti possono inviare una richiesta di tutoraggio' });
+  if (!['student', 'teacher', 'admin'].includes(actor.role) || !teacherId) {
+    return res.status(403).json({ error: 'Solo studenti, docenti e coordinamento possono inviare una richiesta di tutoraggio' });
   }
 
   try {
     let requestType;
     let requestedByUserId = null;
-    if (actor.role === 'student') {
+    if (actor.role === 'admin') {
+      // Il coordinamento propone un (nuovo) tutor: risponde il docente, o l'admin stesso.
+      requestType = 'coordinator_tutor';
+      requestedByUserId = actor.userId || null;
+      const [projectExists, teacherExists] = await Promise.all([
+        pool.query('SELECT id FROM network_opportunities WHERE id = $1 LIMIT 1', [req.params.id]),
+        pool.query('SELECT id FROM faculty WHERE id = $1 LIMIT 1', [teacherId])
+      ]);
+      if (!projectExists.rows.length) return res.status(404).json({ error: 'Progetto non trovato' });
+      if (!teacherExists.rows.length) return res.status(400).json({ error: 'Docente non trovato' });
+    } else if (actor.role === 'student') {
       requestType = 'student_tutor';
       requestedByUserId = actor.userId;
       const ownership = await pool.query(
@@ -12424,7 +12445,7 @@ app.get('/api/projects/:id/tutor-requests', requireProjectMember, async (req, re
         email: row.requesterEmail || null
       } : null,
       canRespond: actor.role === 'admin'
-        || (row.requestType === 'student_tutor' && actor.teacherId === row.teacherId)
+        || (['student_tutor', 'coordinator_tutor'].includes(row.requestType) && actor.teacherId === row.teacherId)
         || (row.requestType === 'teacher_tutor' && actor.userId && actor.userId === row.ownerUserId)
     })));
   } catch (error) {
@@ -12451,7 +12472,7 @@ app.get('/api/projects/tutor-requests/inbox', requireProjectMember, async (req, 
         FROM project_tutor_requests r
         JOIN network_opportunities o ON o.id = r.opportunity_id
         LEFT JOIN users requester ON requester.id = r.requested_by_user_id
-       WHERE r.teacher_id = $1 AND r.request_type = 'student_tutor'
+       WHERE r.teacher_id = $1 AND r.request_type IN ('student_tutor', 'coordinator_tutor')
        ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC
        LIMIT 100
     `, [actor.teacherId]);
@@ -12464,9 +12485,11 @@ app.get('/api/projects/tutor-requests/inbox', requireProjectMember, async (req, 
       status: row.status,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      requestType: row.requestType,
       student: {
         id: row.studentId,
-        fullName: [row.studentFirstName, row.studentLastName].filter(Boolean).join(' ').trim() || 'Studente',
+        fullName: [row.studentFirstName, row.studentLastName].filter(Boolean).join(' ').trim()
+          || (row.requestType === 'coordinator_tutor' ? 'Coordinamento del Master' : 'Studente'),
         email: row.studentEmail || null
       },
       canRespond: row.status === 'pending'
@@ -12499,7 +12522,7 @@ app.patch('/api/projects/tutor-requests/:id', requireProjectMember, async (req, 
     if (!request) return res.status(404).json({ error: 'Richiesta di tutoraggio non trovata' });
 
     const canRespond = actor.role === 'admin'
-      || (request.requestType === 'student_tutor' && actor.teacherId === request.teacherId)
+      || (['student_tutor', 'coordinator_tutor'].includes(request.requestType) && actor.teacherId === request.teacherId)
       || (request.requestType === 'teacher_tutor' && actor.userId && actor.userId === request.ownerUserId);
     if (!canRespond) return res.status(403).json({ error: 'Non puoi gestire questa richiesta' });
 
@@ -12516,6 +12539,19 @@ app.patch('/api/projects/tutor-requests/:id', requireProjectMember, async (req, 
         'UPDATE network_opportunities SET supervisor_teacher_id = $2, updated_at = NOW() WHERE id = $1',
         [request.projectId, request.teacherId]
       );
+      // Un solo tutor per progetto: le altre richieste già accettate risultano sostituite.
+      await pool.query(`
+        UPDATE project_tutor_requests
+           SET status = 'declined', updated_at = NOW()
+         WHERE opportunity_id = $1 AND id <> $2 AND status = 'accepted'
+      `, [request.projectId, request.id]);
+    } else {
+      // Tutor rifiutato (anche dopo averlo accettato): il progetto torna senza docente.
+      await pool.query(`
+        UPDATE network_opportunities
+           SET supervisor_teacher_id = NULL, updated_at = NOW()
+         WHERE id = $1 AND supervisor_teacher_id = $2
+      `, [request.projectId, request.teacherId]);
     }
     res.json(rows[0]);
   } catch (error) {
@@ -12552,8 +12588,10 @@ app.get('/api/projects/:id/applications', requireProjectMember, async (req, res)
       SELECT a.id, a.status, a.message,
              a.created_at AS "createdAt", a.updated_at AS "updatedAt",
              u.id AS "userId", u.first_name AS "firstName", u.last_name AS "lastName",
-             u.email AS "userEmail", p.skills, p.interests
+             u.email AS "userEmail", p.skills, p.interests,
+             (o.created_by_user_id = a.user_id) AS "isProposer"
         FROM network_opportunity_applications a
+        JOIN network_opportunities o ON o.id = a.opportunity_id
         JOIN users u ON u.id = a.user_id
         LEFT JOIN network_profiles p ON p.user_id = u.id
        WHERE a.opportunity_id = $1
@@ -12566,6 +12604,7 @@ app.get('/api/projects/:id/applications', requireProjectMember, async (req, res)
       message: row.message || null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      isProposer: Boolean(row.isProposer),
       applicant: {
         userId: row.userId,
         fullName: [row.firstName, row.lastName].filter(Boolean).join(' ').trim(),

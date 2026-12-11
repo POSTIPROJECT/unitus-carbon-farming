@@ -190,9 +190,15 @@ test('POST /api/projects consente al docente di creare una proposta in bozza', a
 test('POST /api/projects consente anche a uno studente di proporre un progetto', async (t) => {
   const studentId = '55555555-5555-4555-8555-555555555555';
   let insertParams = null;
+  let proposerParams = null;
   apiModule.__setPool({
     async query(sql, params = []) {
       const statement = String(sql).replace(/\s+/g, ' ').trim();
+      if (/^INSERT INTO network_opportunity_applications/.test(statement)) {
+        assert.match(statement, /'accepted'/);
+        proposerParams = params;
+        return { rows: [] };
+      }
       assert.match(statement, /^INSERT INTO network_opportunities/);
       insertParams = params;
       return {
@@ -222,6 +228,7 @@ test('POST /api/projects consente anche a uno studente di proporre un progetto',
   assert.equal(res.statusCode, 201);
   assert.equal(insertParams[14], null, 'uno studente non viene registrato come docente creatore');
   assert.equal(insertParams[18], studentId, 'la proposta viene associata all\'utente');
+  assert.deepEqual(proposerParams, ['student-project-1', studentId], 'lo studente proponente entra nel matching');
   assert.equal(res.body.canManage, true);
 });
 

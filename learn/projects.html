@@ -721,7 +721,7 @@
                 ]);
                 const applicationHtml = applications.length ? applications.map(application => `
                     <article class="application">
-                        <div class="application-head"><strong>${escapeHtml(application.applicant.fullName || 'Studente')}</strong><span class="tag">${escapeHtml(labels.status[application.status] || application.status)}</span></div>
+                        <div class="application-head"><strong>${escapeHtml(application.applicant.fullName || 'Studente')}${application.isProposer ? ' <span class="tag matching">Proponente</span>' : ''}</strong><span class="tag">${escapeHtml(labels.status[application.status] || application.status)}</span></div>
                         <p>${escapeHtml(application.applicant.email || '')}</p>
                         ${application.message ? `<p>${escapeHtml(application.message)}</p>` : ''}
                         <div class="application-tags">${(application.applicant.skills || []).map(skill => `<span class="tag">${escapeHtml(skill)}</span>`).join('')}</div>
@@ -736,11 +736,38 @@
                         <div class="application-head"><strong>${escapeHtml(request.teacherName || 'Docente')}</strong><span class="tag">${escapeHtml(request.status === 'accepted' ? 'Accettata' : request.status === 'declined' ? 'Rifiutata' : 'In attesa')}</span></div>
                         <p>${escapeHtml(request.teacherEmail || '')}${request.requester?.fullName ? ` · richiesta da ${escapeHtml(request.requester.fullName)}` : ''}</p>
                         ${request.message ? `<p>${escapeHtml(request.message)}</p>` : ''}
-                        ${request.canRespond && request.status === 'pending' ? `<div class="application-actions"><button data-tutor="${escapeHtml(request.id)}" data-status="accepted">Accetta tutor</button><button data-tutor="${escapeHtml(request.id)}" data-status="declined">Rifiuta</button></div>` : ''}
+                        ${request.canRespond && request.status !== 'declined' ? `<div class="application-actions">${request.status === 'pending' ? `<button data-tutor="${escapeHtml(request.id)}" data-status="accepted">Accetta tutor</button>` : ''}<button data-tutor="${escapeHtml(request.id)}" data-status="declined">${request.status === 'accepted' ? 'Rifiuta (togli tutor)' : 'Rifiuta'}</button></div>` : ''}
                     </article>`).join('') : '<div class="empty"><h2>Nessuna richiesta tutor</h2><p>Le richieste di tutoraggio compariranno qui.</p></div>';
+                const canAddTutor = actor.role === 'admin' || (actor.role === 'student' && project.canManage);
+                const busyTeachers = new Set(tutorRequests.filter(request => request.status !== 'declined').map(request => request.teacherId));
+                const tutorChoices = faculty.filter(item => item.id && !busyTeachers.has(item.id));
+                const addTutorHtml = canAddTutor ? `
+                    <article class="application" id="add-tutor-box">
+                        <div class="application-head"><strong>Aggiungi un tutor</strong></div>
+                        <p>${actor.role === 'admin' ? 'La richiesta va al docente scelto, che può accettarla dalla sua area; puoi anche accettarla tu da qui.' : 'La richiesta va al docente scelto, che può accettarla o rifiutarla.'}</p>
+                        <select id="add-tutor-teacher" style="width:100%; margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:6px;">
+                            <option value="">Scegli un docente…</option>
+                            ${tutorChoices.map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name || 'Docente')}</option>`).join('')}
+                        </select>
+                        <textarea id="add-tutor-message" maxlength="1000" placeholder="Messaggio per il docente (facoltativo)…" style="width:100%; min-height:70px; margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:6px;"></textarea>
+                        <div class="application-actions"><button id="add-tutor-btn" class="btn btn-primary">Invia richiesta al tutor</button></div>
+                    </article>` : '';
                 const isAssignedPartner = actor.role === 'guest' && project.partner?.userId && project.partner.userId === actor.userId;
                 const partnerHtml = isAssignedPartner ? `<h3 style="margin:28px 0 8px">Risposta del partner</h3><div class="application"><p>Questo progetto è assegnato a <strong>${escapeHtml(project.partner.name || 'partner')}</strong>.</p><span class="tag">${escapeHtml(project.partner.status === 'accepted' ? 'Accettato' : project.partner.status === 'declined' ? 'Rifiutato' : 'In attesa')}</span>${project.partner.status === 'pending' ? '<textarea id="partner-comment" maxlength="2000" placeholder="Commento per lo studente e il coordinamento…" style="width:100%; min-height:90px; margin-top:12px; padding:10px; border:1px solid var(--line); border-radius:6px;"></textarea><div class="application-actions"><button id="partner-accept" class="btn btn-primary">Accetta progetto</button><button id="partner-decline" class="btn">Rifiuta progetto</button></div>' : project.partner.comment ? `<p>${escapeHtml(project.partner.comment)}</p>` : ''}</div>` : '';
-                container.innerHTML = `<h3 style="margin:0 0 8px">Candidature studenti</h3>${applicationHtml}<h3 style="margin:28px 0 8px">Tutoraggio docente</h3>${tutorHtml}${partnerHtml}`;
+                container.innerHTML = `<h3 style="margin:0 0 8px">Candidature studenti</h3>${applicationHtml}<h3 style="margin:28px 0 8px">Tutoraggio docente</h3>${tutorHtml}${addTutorHtml}${partnerHtml}`;
+                document.getElementById('add-tutor-btn')?.addEventListener('click', async (event) => {
+                    const button = event.currentTarget;
+                    const teacherId = document.getElementById('add-tutor-teacher').value;
+                    if (!teacherId) { window.alert('Scegli un docente.'); return; }
+                    button.disabled = true;
+                    try {
+                        await api(`/api/projects/${encodeURIComponent(project.id)}/tutor-requests`, { method:'POST', body:JSON.stringify({ teacherId, message:document.getElementById('add-tutor-message').value.trim() }) });
+                        await loadApplications(project);
+                    } catch (error) {
+                        button.disabled = false;
+                        window.alert(error.message);
+                    }
+                });
                 container.querySelectorAll('#partner-accept,#partner-decline').forEach((button) => button.addEventListener('click', async () => {
                     button.disabled = true;
                     try {
@@ -815,7 +842,7 @@
             const students = project.students.map(student => {
                 const label = labels.status[student.status] || student.status;
                 const contact = student.email ? ` · <a href="mailto:${escapeHtml(student.email)}">email</a>` : '';
-                return `<div><span class="chip ${studentStatusClass[student.status] || ''}">${escapeHtml(label)}</span>${escapeHtml(student.name)}${student.matchScore !== null ? ` <span class="dash-sub">${student.matchScore}%</span>` : ''}${contact}</div>`;
+                return `<div><span class="chip ${studentStatusClass[student.status] || ''}">${escapeHtml(label)}</span>${escapeHtml(student.name)}${student.isProposer ? ' <span class="dash-sub">(proponente)</span>' : ''}${student.matchScore !== null ? ` <span class="dash-sub">${student.matchScore}%</span>` : ''}${contact}</div>`;
             }).join('');
             const suggestions = project.suggestions.length
                 ? `<div class="dash-sub" style="margin-top:6px">Suggeriti: ${project.suggestions.map(item => `<span class="chip suggest" title="${escapeHtml(item.matched.join(', '))}">${escapeHtml(item.name)} · ${item.matchScore}%</span>`).join('')}</div>`
@@ -831,7 +858,7 @@
                 .filter(request => !(project.supervisor && request.teacherId === project.supervisor.id && request.status === 'accepted'))
                 .map(request => {
                     const [cls, text] = tutorStatus[request.status] || ['', request.status];
-                    const who = request.requestType === 'teacher_tutor' ? 'si è proposto' : 'richiesta tutor';
+                    const who = request.requestType === 'teacher_tutor' ? 'si è proposto' : request.requestType === 'coordinator_tutor' ? 'proposto dal coordinamento' : 'richiesta tutor';
                     return `<div class="dash-sub"><span class="chip ${cls}">${escapeHtml(text)}</span>${escapeHtml(request.teacherName)} · ${who}</div>`;
                 }).join('');
             return supervisor + requests;
