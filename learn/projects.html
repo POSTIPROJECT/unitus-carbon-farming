@@ -709,16 +709,40 @@
             }
         }
 
+        let allStudentsCache = null;
+        async function loadAllStudents() {
+            if (!allStudentsCache) allStudentsCache = await api('/api/projects/students');
+            return allStudentsCache;
+        }
+
         async function loadApplications(project) {
             document.getElementById('applications-title').textContent = project.title;
             const container = document.getElementById('application-list');
             container.innerHTML = '<div class="loading">Caricamento candidature…</div>';
             openModal('applications-backdrop');
             try {
-                const [applications, tutorRequests] = await Promise.all([
+                const canEditStudents = actor.role === 'admin' || (actor.role === 'teacher' && project.canManage);
+                const [applications, tutorRequests, studentList] = await Promise.all([
                     api(`/api/projects/${encodeURIComponent(project.id)}/applications`),
-                    api(`/api/projects/${encodeURIComponent(project.id)}/tutor-requests`)
+                    api(`/api/projects/${encodeURIComponent(project.id)}/tutor-requests`),
+                    canEditStudents ? loadAllStudents().catch(() => []) : Promise.resolve([])
                 ]);
+                const inProject = new Set(applications.map(application => application.applicant.userId));
+                const studentChoices = studentList.filter(student => !inProject.has(student.id));
+                const addStudentHtml = canEditStudents ? `
+                    <article class="application" id="add-student-box">
+                        <div class="application-head"><strong>Aggiungi uno studente</strong></div>
+                        <p>Puoi inserire nel progetto anche uno studente che non si è candidato.</p>
+                        <select id="add-student-user" style="width:100%; margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:6px;">
+                            <option value="">Scegli uno studente…</option>
+                            ${studentChoices.map(student => `<option value="${escapeHtml(student.id)}">${escapeHtml(student.name)}${student.email ? ` · ${escapeHtml(student.email)}` : ''}</option>`).join('')}
+                        </select>
+                        <select id="add-student-status" style="width:100%; margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:6px;">
+                            <option value="accepted">Accettato (abbinato al progetto)</option>
+                            <option value="reviewed">In valutazione</option>
+                        </select>
+                        <div class="application-actions"><button id="add-student-btn" class="btn btn-primary">Aggiungi al progetto</button></div>
+                    </article>` : '';
                 const applicationHtml = applications.length ? applications.map(application => `
                     <article class="application">
                         <div class="application-head"><strong>${escapeHtml(application.applicant.fullName || 'Studente')}${application.isProposer ? ' <span class="tag matching">Proponente</span>' : ''}</strong><span class="tag">${escapeHtml(labels.status[application.status] || application.status)}</span></div>
@@ -729,6 +753,7 @@
                             <button data-app="${escapeHtml(application.id)}" data-status="reviewed">In valutazione</button>
                             <button data-app="${escapeHtml(application.id)}" data-status="accepted">Accetta</button>
                             <button data-app="${escapeHtml(application.id)}" data-status="declined">Non selezionare</button>
+                            ${canEditStudents ? `<button data-remove-app="${escapeHtml(application.id)}" data-name="${escapeHtml(application.applicant.fullName || 'lo studente')}">Togli dal progetto</button>` : ''}
                         </div>
                     </article>`).join('') : '<div class="empty"><h2>Nessuna candidatura</h2><p>Le candidature degli studenti compariranno qui.</p></div>';
                 const tutorHtml = tutorRequests.length ? tutorRequests.map(request => `
@@ -754,7 +779,31 @@
                     </article>` : '';
                 const isAssignedPartner = actor.role === 'guest' && project.partner?.userId && project.partner.userId === actor.userId;
                 const partnerHtml = isAssignedPartner ? `<h3 style="margin:28px 0 8px">Risposta del partner</h3><div class="application"><p>Questo progetto è assegnato a <strong>${escapeHtml(project.partner.name || 'partner')}</strong>.</p><span class="tag">${escapeHtml(project.partner.status === 'accepted' ? 'Accettato' : project.partner.status === 'declined' ? 'Rifiutato' : 'In attesa')}</span>${project.partner.status === 'pending' ? '<textarea id="partner-comment" maxlength="2000" placeholder="Commento per lo studente e il coordinamento…" style="width:100%; min-height:90px; margin-top:12px; padding:10px; border:1px solid var(--line); border-radius:6px;"></textarea><div class="application-actions"><button id="partner-accept" class="btn btn-primary">Accetta progetto</button><button id="partner-decline" class="btn">Rifiuta progetto</button></div>' : project.partner.comment ? `<p>${escapeHtml(project.partner.comment)}</p>` : ''}</div>` : '';
-                container.innerHTML = `<h3 style="margin:0 0 8px">Candidature studenti</h3>${applicationHtml}<h3 style="margin:28px 0 8px">Tutoraggio docente</h3>${tutorHtml}${addTutorHtml}${partnerHtml}`;
+                container.innerHTML = `<h3 style="margin:0 0 8px">Candidature studenti</h3>${applicationHtml}${addStudentHtml}<h3 style="margin:28px 0 8px">Tutoraggio docente</h3>${tutorHtml}${addTutorHtml}${partnerHtml}`;
+                document.getElementById('add-student-btn')?.addEventListener('click', async (event) => {
+                    const button = event.currentTarget;
+                    const userId = document.getElementById('add-student-user').value;
+                    if (!userId) { window.alert('Scegli uno studente.'); return; }
+                    button.disabled = true;
+                    try {
+                        await api(`/api/projects/${encodeURIComponent(project.id)}/applications`, { method:'POST', body:JSON.stringify({ userId, status:document.getElementById('add-student-status').value }) });
+                        await loadApplications(project);
+                    } catch (error) {
+                        button.disabled = false;
+                        window.alert(error.message);
+                    }
+                });
+                container.querySelectorAll('[data-remove-app]').forEach(button => button.addEventListener('click', async () => {
+                    if (!window.confirm(`Togliere ${button.dataset.name} da questo progetto?`)) return;
+                    button.disabled = true;
+                    try {
+                        await api(`/api/projects/applications/${encodeURIComponent(button.dataset.removeApp)}`, { method:'DELETE' });
+                        await loadApplications(project);
+                    } catch (error) {
+                        button.disabled = false;
+                        window.alert(error.message);
+                    }
+                }));
                 document.getElementById('add-tutor-btn')?.addEventListener('click', async (event) => {
                     const button = event.currentTarget;
                     const teacherId = document.getElementById('add-tutor-teacher').value;
