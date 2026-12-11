@@ -70,7 +70,7 @@
         .catalog { min-width:0; }
         .catalog-toolbar { display:flex; align-items:center; justify-content:space-between; gap:18px; padding-bottom:12px; border-bottom:1px solid var(--line); }
         .tabs { display:flex; gap:23px; }
-        .tabs button { border:0; background:none; color:#78857f; padding:12px 0; font-size:10px; font-weight:700; cursor:pointer; position:relative; }
+        .tabs button { border:0; background:none; color:#66756f; padding:12px 0; font-size:13px; font-weight:700; cursor:pointer; position:relative; }
         .tabs button.active { color:var(--forest); }
         .tabs button.active::after { content:""; position:absolute; height:3px; left:0; right:0; bottom:-13px; background:var(--orange); }
         .search { width:min(330px,40%); height:38px; display:flex; align-items:center; gap:7px; border:1px solid var(--line); background:var(--paper); border-radius:5px; padding:0 11px; }
@@ -134,6 +134,141 @@
         .application-tags { display:flex; flex-wrap:wrap; gap:5px; }
         .application-actions { display:flex; gap:7px; margin-top:11px; flex-wrap:wrap; }
         .application-actions button { border:1px solid var(--line); background:white; padding:6px 9px; border-radius:6px; font-size:9px; cursor:pointer; }
+
+        /* Vista Abbinamenti (studenti) */
+        /* Sulla scheda Abbinamenti sidebar (profilo/filtri) e metriche non servono: la vista usa tutta la larghezza. */
+        body.matches-mode .sidebar,
+        body.matches-mode .metrics { display:none; }
+        body.matches-mode .workspace { display:block; margin-top:28px; }
+        .mx { grid-column:1/-1; display:grid; gap:40px; padding-top:10px; }
+        .mx-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+        .mx-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px 20px; flex-wrap:wrap; margin-bottom:16px; }
+        .mx-head h2 { margin:0; font:700 22px/1.2 'Inter',system-ui,sans-serif; letter-spacing:-.015em; color:var(--forest); }
+        .mx-head p { margin:5px 0 0; color:var(--muted); font-size:14px; line-height:1.5; }
+        .mx-head p b { color:var(--ink); font-weight:600; }
+
+        /* Il tuo progetto */
+        .mx-mine { background:white; border:1px solid rgba(36,90,61,.12); border-radius:22px; overflow:hidden; box-shadow:0 10px 34px rgba(23,63,53,.10); }
+        .mx-mine + .mx-mine { margin-top:18px; }
+        .mx-mine-top { position:relative; overflow:hidden; padding:28px 32px 26px; color:white; background:linear-gradient(135deg,var(--forest) 0%,#1f4f3f 62%,#2b6246 100%); }
+        .mx-mine-top::after { content:""; position:absolute; width:320px; height:320px; right:-110px; top:-160px; border-radius:50%; background:radial-gradient(circle,rgba(239,116,47,.30),transparent 66%); pointer-events:none; }
+        .mx-mine-label { position:relative; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+        .mx-mine-label .eyebrow { color:#f6b387; font-size:11px; }
+        .mx-mine h3 { position:relative; margin:12px 0 8px; max-width:880px; font:400 clamp(25px,2.7vw,34px)/1.12 'Libre Caslon Display',Georgia,serif; letter-spacing:-.01em; }
+        .mx-meta { position:relative; color:#cfe0d8; font-size:13px; }
+        .mx-summary { position:relative; max-width:820px; margin:12px 0 0; color:#dfeae4; font-size:14px; line-height:1.55; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+        .mx-status { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; border-radius:999px; padding:5px 11px; white-space:nowrap; }
+        .mx-status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+        .mx-mine-top .mx-status { background:rgba(255,255,255,.12); color:#bfe5c6; }
+        .mx-mine-top .mx-status.wait { color:#ffd2b3; }
+        .mx-people { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+        .mx-person { display:flex; gap:14px; align-items:flex-start; padding:22px 26px; min-width:0; }
+        .mx-person + .mx-person { border-left:1px solid var(--line); }
+        .mx-person > div:last-child { min-width:0; }
+        .mx-person .mx-role { display:block; font-size:11px; font-weight:800; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; }
+        .mx-person strong { display:block; margin-top:4px; font-size:16px; line-height:1.3; color:var(--ink); overflow-wrap:anywhere; }
+        .mx-person small { display:block; margin-top:3px; color:var(--muted); font-size:13px; line-height:1.45; }
+        .mx-person .mx-state { margin-top:8px; }
+        .mx-person.todo strong { color:#a4541f; font-weight:600; }
+        .mx-avatar { flex:none; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:var(--sage); color:var(--forest); font-weight:800; font-size:14px; overflow:hidden; }
+        .mx-avatar img { width:100%; height:100%; object-fit:cover; }
+        .mx-avatar.logo { border-radius:13px; background:white; border:1px solid var(--line); }
+        .mx-avatar.logo img { object-fit:contain; padding:5px; }
+        .mx-avatar.none { background:transparent; border:2px dashed #c9d5cb; color:#97a39d; }
+        .mx-state { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px; }
+        .mx-state.ok { background:#e3f1e5; color:#2c6b3c; }
+        .mx-state.wait { background:#fff4d8; color:#8a5a0e; }
+        .mx-state.todo { background:#fdebe1; color:#a4441c; }
+        .mx-stack { display:flex; flex:none; }
+        .mx-stack i { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:11px; font-weight:800; color:white; background:var(--blue); border:2px solid white; margin-left:-10px; }
+        .mx-stack i:first-child { margin-left:0; }
+        .mx-stack i.me { background:var(--orange); }
+        .mx-stack i.more { background:#e7ece8; color:var(--forest); }
+        .mx-people .mx-stack i { width:40px; height:40px; font-size:12px; }
+        .mx-mine-foot { display:flex; align-items:center; justify-content:space-between; gap:14px 20px; flex-wrap:wrap; padding:16px 26px; border-top:1px solid var(--line); background:#f8faf7; }
+        .mx-next { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.5; color:var(--ink); max-width:760px; }
+        .mx-next b { color:var(--forest); }
+        .mx-next::before { content:"→"; flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:var(--orange); color:white; font-size:13px; font-weight:800; }
+        .mx-next.done::before { content:"✓"; background:#3f8a52; }
+        .mx-mine-foot .btn { font-size:13px; min-height:40px; }
+
+        /* Candidature in valutazione e stato vuoto */
+        .mx-also { margin-top:14px; display:grid; gap:8px; }
+        .mx-also-title { font-size:13px; font-weight:700; color:var(--muted); margin:0 0 2px; }
+        .mx-also-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:white; border:1px solid var(--line); border-radius:14px; padding:12px 16px; font-size:14px; }
+        .mx-also-row > span:nth-child(2) { flex:1; min-width:200px; }
+        .mx-also-row small { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+        .mx-empty { background:white; border:1px dashed #bfcbc3; border-radius:22px; padding:28px 30px; display:flex; justify-content:space-between; align-items:center; gap:18px 28px; flex-wrap:wrap; }
+        .mx-empty h3 { margin:0 0 6px; font:400 26px/1.15 'Libre Caslon Display',Georgia,serif; color:var(--forest); }
+        .mx-empty p { margin:0; color:var(--muted); font-size:14px; line-height:1.55; max-width:560px; }
+        .mx-empty-actions { display:flex; gap:10px; flex-wrap:wrap; }
+        .mx-empty-actions .btn { font-size:13px; }
+
+        /* La classe */
+        .mx-filters { display:flex; gap:6px; flex-wrap:wrap; }
+        .mx-filters button { border:1px solid var(--line); background:white; color:var(--ink); border-radius:999px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; min-height:38px; }
+        .mx-filters button:hover { border-color:#b8c6bd; }
+        .mx-filters button[aria-pressed="true"] { background:var(--forest); border-color:var(--forest); color:white; }
+        .mx-filters button span { opacity:.7; font-weight:500; margin-left:3px; }
+        .mx-list { background:white; border:1px solid rgba(36,90,61,.1); border-radius:20px; box-shadow:0 6px 20px rgba(31,41,55,.05); overflow:hidden; }
+        .mx-cols, .mx-item { display:grid; grid-template-columns:minmax(0,2.3fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,1.3fr); gap:20px; align-items:start; padding:16px 22px; }
+        .mx-cols { padding-top:12px; padding-bottom:12px; background:#f8faf7; border-bottom:1px solid var(--line); color:var(--muted); font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+        .mx-item { border-top:1px solid #edf1ec; position:relative; }
+        .mx-item:first-of-type { border-top:0; }
+        .mx-cols + .mx-item { border-top:0; }
+        .mx-item.mine { background:#fffaf5; box-shadow:inset 4px 0 0 var(--orange); }
+        .mx-item-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+        .mx-type { font-size:11px; font-weight:800; letter-spacing:.1em; color:var(--muted); text-transform:uppercase; }
+        .mx-pill { font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px; white-space:nowrap; }
+        .mx-pill.matched { background:#e3f1e5; color:#2c6b3c; }
+        .mx-pill.matching { background:#fff4d8; color:#8a5a0e; }
+        .mx-pill.open { background:#e6eef6; color:#33607a; }
+        .mx-pill.draft { background:#eceeec; color:#5f6b66; }
+        .mx-pill.you { background:var(--orange); color:white; }
+        .mx-title { display:block; margin:0; padding:0; border:0; background:none; text-align:left; font:600 15px/1.4 'Inter',system-ui,sans-serif; color:var(--ink); }
+        button.mx-title { cursor:pointer; }
+        button.mx-title:hover { color:var(--forest-2); text-decoration:underline; text-underline-offset:3px; }
+        .mx-cell { display:flex; align-items:center; gap:10px; min-width:0; font-size:14px; line-height:1.35; }
+        .mx-cell > div { min-width:0; }
+        .mx-cell .mx-avatar { width:34px; height:34px; font-size:11px; }
+        .mx-cell .mx-avatar.logo { border-radius:9px; }
+        .mx-cell .mx-avatar.logo img { padding:3px; }
+        .mx-cell .mx-avatar.none { border-width:1.5px; }
+        .mx-cell small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
+        .mx-cell .muted { color:var(--muted); }
+        .mx-cell .warn { color:#a4541f; font-weight:600; }
+        .mx-cell .mx-stack i { width:30px; height:30px; font-size:10px; margin-left:-6px; }
+        .mx-cell .mx-stack i:first-child { margin-left:0; }
+        .mx-k { display:none; }
+        .mx-names b { font-weight:600; }
+        .mx-cell.team { align-items:flex-start; }
+        .mx-cell.team .mx-names { padding-top:5px; }
+        .mx-names .me { color:#c0561d; }
+        .mx-more { padding:14px 22px; border-top:1px solid var(--line); text-align:center; }
+        .mx-more button { border:0; background:none; color:var(--forest); font-size:14px; font-weight:700; cursor:pointer; padding:6px 10px; }
+        .mx-title:focus-visible,.mx-filters button:focus-visible,.mx-more button:focus-visible { outline:3px solid rgba(239,116,47,.45); outline-offset:2px; border-radius:6px; }
+
+        @media(max-width:900px) {
+            .mx-people { grid-template-columns:1fr; }
+            .mx-person + .mx-person { border-left:0; border-top:1px solid var(--line); }
+            .mx-person { padding:16px 20px; align-items:center; }
+            .mx-person .mx-state { margin-top:6px; }
+            .mx-mine-top { padding:24px 20px 22px; }
+            .mx-mine-foot { padding:14px 20px; }
+            .mx-mine-foot .btn { width:100%; }
+            .mx-cols { display:none; }
+            .mx-item { grid-template-columns:1fr; gap:10px; padding:16px 18px; }
+            .mx-item > div + div { display:grid; grid-template-columns:62px minmax(0,1fr); gap:10px; align-items:center; }
+            .mx-k { display:block; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+            .mx-cell { font-size:14px; }
+            .mx-cell .mx-avatar { width:30px; height:30px; }
+            .mx-cell small { display:none; }
+            .mx-head h2 { font-size:20px; }
+            .mx-empty { padding:22px 20px; }
+            .mx-empty-actions,.mx-empty-actions .btn { width:100%; }
+            body.matches-mode .hero p { display:none; }
+            body.matches-mode .workspace { margin-top:20px; }
+        }
         @media(max-width:1050px) {
             .topbar { padding:0 22px; }
             .brand,.user-chip { min-width:auto; }
@@ -322,6 +457,7 @@
                         <button data-view="all" role="tab">Tutti i progetti</button>
                         <button data-view="saved" role="tab">Salvati <span id="saved-count">0</span></button>
                         <button data-view="managed" role="tab" id="managed-tab" style="display:none">Da me seguiti</button>
+                        <button data-view="matches" role="tab" id="matches-tab">Abbinamenti</button>
                         <button data-view="dashboard" role="tab" id="dashboard-tab" style="display:none">Dashboard matching</button>
                     </div>
                     <label class="search">
@@ -595,7 +731,13 @@
         }
 
         function renderProjects() {
+            document.body.classList.toggle('matches-mode', currentView === 'matches');
+            document.getElementById('search-input').placeholder = currentView === 'matches' ? 'Cerca progetto, studente, tutor, azienda…' : 'Cerca progetto, azienda, competenza…';
+            const activeTab = document.querySelector('.tabs button.active');
+            const tabs = activeTab?.parentElement;
+            if (tabs && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = activeTab.offsetLeft - tabs.offsetLeft - 16;
             if (currentView === 'dashboard') { renderDashboard(); return; }
+            if (currentView === 'matches') { renderMatches(); return; }
             document.querySelector('.results').style.display = '';
             const visible = filteredProjects();
             document.getElementById('results-count').textContent = `${visible.length} ${visible.length === 1 ? 'progetto' : 'progetti'}`;
@@ -851,6 +993,243 @@
             } catch (error) {
                 container.innerHTML = `<div class="empty"><h2>Errore</h2><p>${escapeHtml(error.message)}</p></div>`;
             }
+        }
+
+
+        // ---------- Abbinamenti (vista studenti) ----------
+        let matchesData = null;
+        let matchesStage = '';
+        let matchesShowAll = false;
+        const MATCHES_PAGE = 12;
+        const matchStageLabels = { matched:'Abbinato', matching:'In corso', open:'Cerca studenti', draft:'In revisione' };
+        const matchStageOrder = { matched:0, matching:1, open:2, draft:3 };
+
+        // Iniziali di una persona senza titoli accademici (Prof., Dr.ssa…).
+        function personInitials(name) {
+            return String(name || '?').replace(/^(Prof\.ssa|Prof\.|Dr\.ssa|Dr\.|Dott\.ssa|Dott\.|Ing\.)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+        }
+
+        function faceHtml(entity, kind, cls = 'mx-avatar') {
+            const logo = kind === 'company' ? ' logo' : '';
+            if (!entity) return `<div class="${cls}${logo} none" aria-hidden="true">?</div>`;
+            const url = entity.photoUrl || entity.logoUrl;
+            const text = escapeHtml(personInitials(entity.name));
+            return url
+                ? `<div class="${cls}${logo}" aria-hidden="true"><img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.parentNode.textContent='${text}'"></div>`
+                : `<div class="${cls}${logo}" aria-hidden="true">${text}</div>`;
+        }
+
+        function stackHtml(team, max = 4) {
+            const shown = team.slice(0, max);
+            const extra = team.length - shown.length;
+            return `<div class="mx-stack" aria-hidden="true">${shown.map(member => `<i class="${member.isMe ? 'me' : ''}">${escapeHtml(personInitials(member.name))}</i>`).join('')}${extra > 0 ? `<i class="more">+${extra}</i>` : ''}</div>`;
+        }
+
+        function namesHtml(team) {
+            return team.map(member => member.isMe ? '<b class="me">Tu</b>' : `<b>${escapeHtml(member.name)}</b>`).join(', ');
+        }
+
+        function tutorState(project) {
+            if (project.supervisor) return ['ok', 'Confermato'];
+            return project.tutorPending ? ['wait', 'Richiesta in attesa'] : ['todo', 'Da individuare'];
+        }
+
+        function companyState(project) {
+            const company = project.company;
+            if (!company) return ['todo', 'Da definire'];
+            if (!company.isPartner) return ['ok', 'Azienda ospitante'];
+            return ({ accepted:['ok', 'Ha confermato'], unassigned:['ok', 'Partner del Master'], pending:['wait', 'Sta valutando il progetto'], declined:['todo', 'Ha declinato'] })[company.status] || ['wait', 'In attesa'];
+        }
+
+        function nextStep(project) {
+            if (!project.isPublished) return [false, '<b>Prossimo passo:</b> il coordinamento sta revisionando la proposta prima di pubblicarla.'];
+            if (!project.supervisor) return [false, project.tutorPending
+                ? '<b>Prossimo passo:</b> il docente deve ancora rispondere alla richiesta di tutoraggio. Appena accetta, lo vedrai qui.'
+                : '<b>Prossimo passo:</b> serve un tutor. Il coordinamento ti aiuterà a individuare il docente più adatto.'];
+            if (project.company?.isPartner && project.company.status === 'pending') return [false, '<b>Prossimo passo:</b> l’azienda sta valutando il progetto; il coordinamento ti avviserà quando risponde.'];
+            if (project.company?.isPartner && project.company.status === 'declined') return [false, '<b>Prossimo passo:</b> l’azienda ha declinato. Il coordinamento cercherà con te un’alternativa.'];
+            if (!project.company) return [false, '<b>Prossimo passo:</b> manca l’azienda ospitante. Parlane con il tutor.'];
+            return [true, '<b>Tutto pronto.</b> Concorda con il tutor il piano di lavoro e il primo incontro con l’azienda.'];
+        }
+
+        function canOpenProject(id) {
+            return projects.some(item => item.id === id);
+        }
+
+        function mineCard(project) {
+            const me = { name: actor.name || 'Tu', isMe: true };
+            const team = project.team.some(member => member.isMe) ? project.team : [me, ...project.team];
+            const mates = team.filter(member => !member.isMe);
+            const [tutorCls, tutorText] = tutorState(project);
+            const [companyCls, companyText] = companyState(project);
+            const [done, stepHtml] = nextStep(project);
+            const complete = project.stage === 'matched' && done;
+            const status = !project.isPublished ? ['wait', 'In revisione'] : complete ? ['', 'Abbinamento completo'] : ['wait', 'Abbinamento in corso'];
+            const meta = [labels.type[project.type] || project.type, project.sector, project.location, labels.mode[project.workMode]].filter(Boolean).map(escapeHtml).join(' · ');
+            return `
+                <article class="mx-mine" aria-labelledby="mx-mine-${escapeHtml(project.id)}">
+                    <div class="mx-mine-top">
+                        <div class="mx-mine-label"><span class="eyebrow">${project.isProposer ? 'IL PROGETTO CHE HAI PROPOSTO' : 'IL TUO PROGETTO'}</span><span class="mx-status ${status[0]}">${status[1]}</span></div>
+                        <h3 id="mx-mine-${escapeHtml(project.id)}">${escapeHtml(project.title)}</h3>
+                        <div class="mx-meta">${meta}</div>
+                        ${project.summary ? `<p class="mx-summary">${escapeHtml(project.summary)}</p>` : ''}
+                    </div>
+                    <div class="mx-people">
+                        <div class="mx-person">
+                            ${stackHtml(team, 3)}
+                            <div>
+                                <span class="mx-role">${mates.length ? 'Il tuo gruppo' : 'Studenti'}</span>
+                                <strong>${mates.length ? `Tu e ${mates.length === 1 ? '1 compagno' : `${mates.length} compagni`}` : 'Per ora lavori da solo'}</strong>
+                                ${mates.length ? `<small>${mates.map(member => `${escapeHtml(member.name)}${member.isProposer ? ' (proponente)' : ''}`).join(', ')}</small>` : ''}
+                            </div>
+                        </div>
+                        <div class="mx-person ${project.supervisor ? '' : 'todo'}">
+                            ${faceHtml(project.supervisor, 'person')}
+                            <div>
+                                <span class="mx-role">Tutor</span>
+                                <strong>${project.supervisor ? escapeHtml(project.supervisor.name) : (project.tutorPending ? 'Richiesta inviata' : 'Da individuare')}</strong>
+                                ${project.supervisor?.role ? `<small>${escapeHtml(project.supervisor.role)}</small>` : ''}
+                                ${project.supervisor || project.tutorPending ? `<span class="mx-state ${tutorCls}">${project.tutorPending ? 'In attesa di risposta' : tutorText}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="mx-person ${project.company ? '' : 'todo'}">
+                            ${faceHtml(project.company, 'company')}
+                            <div>
+                                <span class="mx-role">Azienda</span>
+                                <strong>${project.company ? escapeHtml(project.company.name) : 'Da definire'}</strong>
+                                ${project.company ? `<span class="mx-state ${companyCls}">${companyText}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mx-mine-foot">
+                        <p class="mx-next${done ? ' done' : ''}" style="margin:0"><span>${stepHtml}</span></p>
+                        ${canOpenProject(project.id) ? `<button class="btn" data-mx-open="${escapeHtml(project.id)}">Apri la scheda del progetto</button>` : ''}
+                    </div>
+                </article>`;
+        }
+
+        function pendingHtml(pending, heading) {
+            if (!pending.length) return '';
+            return `
+                <div class="mx-also">
+                    <p class="mx-also-title">${heading}</p>
+                    ${pending.map(project => `
+                        <div class="mx-also-row">
+                            <span class="mx-pill matching">${escapeHtml(labels.status[project.myStatus] || 'In valutazione')}</span>
+                            <span>${canOpenProject(project.id) ? `<button class="mx-title" data-mx-open="${escapeHtml(project.id)}">${escapeHtml(project.title)}</button>` : `<span class="mx-title">${escapeHtml(project.title)}</span>`}
+                                <small>${escapeHtml([project.company?.name, project.supervisor ? `tutor ${project.supervisor.name}` : null].filter(Boolean).join(' · ') || 'Azienda e tutor da definire')}</small></span>
+                        </div>`).join('')}
+                </div>`;
+        }
+
+        function studentsCell(project) {
+            if (project.team.length) {
+                return `<div class="mx-cell team">${stackHtml(project.team, 3)}<div class="mx-names">${namesHtml(project.team)}${project.team.some(member => member.isProposer) ? `<small>proponente: ${escapeHtml(project.team.find(member => member.isProposer).isMe ? 'tu' : project.team.find(member => member.isProposer).name)}</small>` : ''}</div></div>`;
+            }
+            if (project.myStatus && project.myStatus !== 'accepted') {
+                return `<div class="mx-cell"><div><span class="mx-pill matching">La tua candidatura: ${escapeHtml((labels.status[project.myStatus] || '').toLowerCase())}</span></div></div>`;
+            }
+            const count = project.applicantsCount || 0;
+            return `<div class="mx-cell"><div><span class="muted">Nessuno studente ancora</span>${count ? `<small>${count} ${count === 1 ? 'candidatura' : 'candidature'} in valutazione</small>` : ''}</div></div>`;
+        }
+
+        function classRow(project) {
+            const mine = Boolean(project.myStatus) || project.team.some(member => member.isMe);
+            const title = canOpenProject(project.id)
+                ? `<button class="mx-title" data-mx-open="${escapeHtml(project.id)}">${escapeHtml(project.title)}</button>`
+                : `<span class="mx-title">${escapeHtml(project.title)}</span>`;
+            return `
+                <div class="mx-item${mine ? ' mine' : ''}" role="listitem">
+                    <div>
+                        <div class="mx-item-top">
+                            <span class="mx-pill ${project.stage}">${escapeHtml(matchStageLabels[project.stage] || project.stage)}</span>
+                            ${mine ? '<span class="mx-pill you">Il tuo</span>' : ''}
+                            <span class="mx-type">${escapeHtml(labels.type[project.type] || project.type)}</span>
+                        </div>
+                        ${title}
+                    </div>
+                    <div><span class="mx-k">Studenti</span>${studentsCell(project)}</div>
+                    <div><span class="mx-k">Tutor</span><div class="mx-cell">${faceHtml(project.supervisor, 'person')}<div>${project.supervisor ? escapeHtml(project.supervisor.name) : `<span class="${project.tutorPending ? 'muted' : 'warn'}">${project.tutorPending ? 'Richiesta in attesa' : 'Da individuare'}</span>`}</div></div></div>
+                    <div><span class="mx-k">Azienda</span><div class="mx-cell">${faceHtml(project.company, 'company')}<div>${project.company ? `${escapeHtml(project.company.name)}${project.company.isPartner ? '<small>Partner del Master</small>' : ''}` : '<span class="warn">Da definire</span>'}</div></div></div>
+                </div>`;
+        }
+
+        function goToView(view) {
+            currentView = view;
+            document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
+            renderProjects();
+        }
+
+        function myRank(project) {
+            return project.myStatus === 'accepted' ? 0 : project.myStatus ? 1 : 2;
+        }
+
+        function renderMatches() {
+            const grid = document.getElementById('project-grid');
+            document.querySelector('.results').style.display = 'none';
+            if (!matchesData) {
+                grid.innerHTML = '<div class="loading" style="grid-column:1/-1">Caricamento abbinamenti…</div>';
+                api('/api/projects/matches').then(data => { matchesData = data; if (currentView === 'matches') renderMatches(); }).catch(error => {
+                    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Abbinamenti non disponibili</h2><p>${escapeHtml(error.message)}</p></div>`;
+                });
+                return;
+            }
+            const search = document.getElementById('search-input').value.trim().toLowerCase();
+            const accepted = matchesData.mine.filter(project => project.myStatus === 'accepted');
+            const pending = matchesData.mine.filter(project => ['submitted', 'reviewed'].includes(project.myStatus));
+            const all = matchesData.projects
+                .filter(project => {
+                    const haystack = [project.title, project.company?.name, project.supervisor?.name, project.sector, ...project.team.map(member => member.name)].join(' ').toLowerCase();
+                    return !search || haystack.includes(search);
+                })
+                .sort((a, b) => myRank(a) - myRank(b)
+                    || (matchStageOrder[a.stage] ?? 9) - (matchStageOrder[b.stage] ?? 9)
+                    || a.title.localeCompare(b.title, 'it', { numeric:true }));
+            const counts = all.reduce((acc, project) => ({ ...acc, [project.stage]: (acc[project.stage] || 0) + 1 }), {});
+            const filtered = all.filter(project => !matchesStage || project.stage === matchesStage);
+            const visible = matchesShowAll ? filtered : filtered.slice(0, MATCHES_PAGE);
+            const studentsPlaced = new Set(matchesData.projects.flatMap(project => project.team.map(member => member.name))).size;
+            const matchedTotal = matchesData.projects.filter(project => project.stage === 'matched').length;
+            const filters = [['', 'Tutti', all.length], ...['matched', 'matching', 'open'].map(key => [key, matchStageLabels[key], counts[key] || 0])];
+
+            const isStudent = actor.role === 'student';
+            const mineHtml = accepted.length
+                ? accepted.map(mineCard).join('') + pendingHtml(pending, 'Hai anche candidature in valutazione')
+                : isStudent
+                    ? `<div class="mx-empty">
+                            <div><h3>Non hai ancora un progetto.</h3><p>${pending.length ? 'Le tue candidature sono in valutazione: quando un progetto ti accetta, qui vedrai tutor, azienda e compagni di gruppo.' : 'Candidati a un progetto in linea con il tuo profilo, oppure proponine uno tu. Quando vieni abbinato, qui vedrai tutor, azienda e compagni di gruppo.'}</p></div>
+                            <div class="mx-empty-actions"><button class="btn btn-primary" id="mx-go-recommended">Trova un progetto per te</button>${canProposeProjects() ? '<button class="btn" id="mx-propose">Proponi un progetto</button>' : ''}</div>
+                       </div>${pendingHtml(pending, 'Le tue candidature')}`
+                    : '<div class="mx-empty"><div><h3>Anteprima della vista studenti</h3><p>Ogni studente vede qui il proprio progetto, con tutor, azienda e compagni di gruppo. Sotto, gli abbinamenti di tutta la classe.</p></div></div>';
+
+            grid.innerHTML = `
+                <div class="mx">
+                    <section aria-labelledby="mx-mine-head">
+                        ${accepted.length ? `<h2 id="mx-mine-head" class="mx-sr">${accepted.length > 1 ? 'I tuoi progetti' : 'Il tuo progetto'}</h2>` : '<div class="mx-head"><div><h2 id="mx-mine-head">Il tuo progetto</h2></div></div>'}
+                        ${mineHtml}
+                    </section>
+                    <section aria-labelledby="mx-class-head">
+                        <div class="mx-head">
+                            <div>
+                                <h2 id="mx-class-head">Gli abbinamenti della classe</h2>
+                                <p><b>${matchedTotal}</b> ${matchedTotal === 1 ? 'progetto abbinato' : 'progetti abbinati'} su ${matchesData.projects.length} · <b>${studentsPlaced}</b> ${studentsPlaced === 1 ? 'studente già in un progetto' : 'studenti già in un progetto'}</p>
+                            </div>
+                            <div class="mx-filters" role="group" aria-label="Filtra per stato">${filters.map(([key, label, count]) => `<button data-mx-stage="${key}" aria-pressed="${matchesStage === key}">${escapeHtml(label)}<span>${count}</span></button>`).join('')}</div>
+                        </div>
+                        ${visible.length ? `
+                            <div class="mx-list" role="list">
+                                <div class="mx-cols" aria-hidden="true"><span>Progetto</span><span>Studenti</span><span>Tutor</span><span>Azienda</span></div>
+                                ${visible.map(classRow).join('')}
+                                ${filtered.length > visible.length ? `<div class="mx-more"><button id="mx-show-all">Mostra tutti i ${filtered.length} progetti</button></div>` : ''}
+                            </div>`
+                            : `<div class="empty"><h2>Nessun progetto</h2><p>${search ? 'Nessun risultato per questa ricerca.' : 'Nessun progetto in questo stato.'}</p></div>`}
+                    </section>
+                </div>`;
+            grid.querySelectorAll('[data-mx-stage]').forEach(button => button.addEventListener('click', () => { matchesStage = button.dataset.mxStage; matchesShowAll = false; renderMatches(); }));
+            grid.querySelectorAll('[data-mx-open]').forEach(element => element.addEventListener('click', () => openProject(element.dataset.mxOpen)));
+            document.getElementById('mx-show-all')?.addEventListener('click', () => { matchesShowAll = true; renderMatches(); });
+            document.getElementById('mx-go-recommended')?.addEventListener('click', () => goToView('recommended'));
+            document.getElementById('mx-propose')?.addEventListener('click', () => openModal('proposal-backdrop'));
         }
 
         // ---------- Dashboard matching ----------
@@ -1129,6 +1508,18 @@
                 } else if (profile?.isComplete) {
                     document.querySelector('#profile-panel h2').textContent = 'Profilo pronto per il matching.';
                     document.querySelector('#profile-panel p').textContent = `${profile.skills.length} competenze e ${profile.interests.length} interessi contribuiscono al tuo punteggio.`;
+                }
+                if (actor.role === 'student' && !query.get('view')) {
+                    // Chi ha già un progetto abbinato atterra sulla vista Abbinamenti.
+                    matchesData = await api('/api/projects/matches').catch(() => null);
+                    if (matchesData?.mine?.some(project => project.myStatus === 'accepted')) {
+                        currentView = 'matches';
+                        document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
+                    }
+                }
+                if (query.get('view') === 'matches') {
+                    currentView = 'matches';
+                    document.querySelectorAll('.tabs button').forEach(item => item.classList.toggle('active', item.dataset.view === currentView));
                 }
                 if (canSeeDashboard()) {
                     document.getElementById('dashboard-tab').style.display = '';
