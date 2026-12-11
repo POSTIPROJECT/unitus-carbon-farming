@@ -627,7 +627,8 @@ test('GET /api/projects/matches: lo studente vede il proprio progetto con tutor,
       if (/FROM network_opportunity_applications a/.test(statement)) {
         return { rows: [
           { projectId: 'p1', userId: me, status: 'accepted', firstName: 'Luigi', lastName: 'Gangitano' },
-          { projectId: 'p1', userId: 'other', status: 'accepted', firstName: 'Mauro', lastName: 'Negri' }
+          { projectId: 'p1', userId: 'other', status: 'accepted', firstName: 'Mauro', lastName: 'Negri' },
+          { projectId: 'p2', userId: 'third', status: 'submitted', firstName: 'Chiara', lastName: 'Radocchia' }
         ] };
       }
       if (/FROM project_tutor_requests/.test(statement)) return { rows: [{ projectId: 'p2', status: 'pending' }] };
@@ -652,4 +653,7 @@ test('GET /api/projects/matches: lo studente vede il proprio progetto con tutor,
   const other = res.body.projects.find((project) => project.id === 'p2');
   assert.equal(other.stage, 'matching');
   assert.equal(other.tutorPending, true);
+  assert.equal(other.applicantsCount, 1);
+  assert.deepEqual(other.team, [], 'i candidati non ancora accettati non compaiono per nome');
+  assert.equal(mine.applicantsCount, 0);
 });

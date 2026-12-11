@@ -12282,6 +12282,8 @@ function buildStudentMatchItem(row, applications, tutorRequests, userId) {
       ? { name: row.partnerName || row.organization || 'Azienda', logoUrl: row.partnerLogoUrl || null, isPartner: true, status: partnerStatus }
       : (row.organization ? { name: row.organization, logoUrl: null, isPartner: false, status: null } : null),
     team,
+    // Solo il numero di candidature ancora in valutazione: nessun nome finché non sono accettate.
+    applicantsCount: applications.filter((item) => ['submitted', 'reviewed'].includes(item.status)).length,
     myStatus: mine ? mine.status : (isProposer ? 'accepted' : null),
     isProposer
   };
