@@ -12619,6 +12619,112 @@ app.get('/api/projects/:id/applications', requireProjectMember, async (req, res)
   }
 });
 
+// Chi gestisce un progetto (coordinamento, docente creatore/supervisore,
+// proponente) può verificare di poterne modificare le candidature.
+async function canManageProjectApplications(actor, projectId) {
+  if (actor.role === 'admin') {
+    const { rows } = await pool.query('SELECT id FROM network_opportunities WHERE id = $1 LIMIT 1', [projectId]);
+    return rows.length > 0;
+  }
+  const { rows } = await pool.query(
+    `SELECT id FROM network_opportunities
+      WHERE id = $1
+        AND (
+          ($2::uuid IS NOT NULL AND (created_by_teacher_id = $2 OR supervisor_teacher_id = $2))
+          OR ($3::uuid IS NOT NULL AND (created_by_user_id = $3 OR partner_user_id = $3))
+        )
+      LIMIT 1`,
+    [projectId, actor.teacherId || null, actor.userId || null]
+  );
+  return rows.length > 0;
+}
+
+// Elenco degli studenti attivi, per aggiungerli a un progetto anche senza candidatura.
+app.get('/api/projects/students', requireProjectMember, async (req, res) => {
+  if (!ensurePool(res)) return;
+  const actor = req.projectActor;
+  if (!['teacher', 'admin'].includes(actor.role)) {
+    return res.status(403).json({ error: 'Elenco studenti riservato a docenti e coordinamento' });
+  }
+  try {
+    const { rows } = await pool.query(`
+      SELECT id, first_name AS "firstName", last_name AS "lastName", email
+        FROM users
+       WHERE role = 'student' AND is_active = TRUE
+       ORDER BY LOWER(COALESCE(last_name, '')), LOWER(COALESCE(first_name, '')), LOWER(email)
+    `);
+    res.json(rows.map((row) => ({
+      id: row.id,
+      name: personName(row.firstName, row.lastName, row.email || 'Studente'),
+      email: row.email || null
+    })));
+  } catch (error) {
+    console.error('List project students error:', error);
+    res.status(500).json({ error: 'Errore nel recupero degli studenti' });
+  }
+});
+
+// Aggiunge uno studente a un progetto (anche se non si è candidato).
+app.post('/api/projects/:id/applications', requireProjectMember, async (req, res) => {
+  if (!ensurePool(res)) return;
+  const actor = req.projectActor;
+  if (!['teacher', 'admin'].includes(actor.role)) {
+    return res.status(403).json({ error: 'Solo docenti e coordinamento possono aggiungere studenti' });
+  }
+  const userId = normalizeProjectTeacherId(req.body?.userId);
+  const status = String(req.body?.status || 'accepted').trim().toLowerCase();
+  if (!userId) return res.status(400).json({ error: 'Studente non indicato' });
+  if (!['submitted', 'reviewed', 'accepted'].includes(status)) {
+    return res.status(400).json({ error: 'Stato candidatura non valido' });
+  }
+  try {
+    if (!(await canManageProjectApplications(actor, req.params.id))) {
+      return res.status(403).json({ error: 'Non puoi gestire questo progetto' });
+    }
+    const student = await pool.query(
+      `SELECT id FROM users WHERE id = $1 AND role = 'student' AND is_active = TRUE LIMIT 1`,
+      [userId]
+    );
+    if (!student.rows.length) return res.status(400).json({ error: 'Studente non trovato' });
+    const message = normalizeNetworkText(req.body?.message, 1000) || 'Aggiunto dal coordinamento';
+    const { rows } = await pool.query(`
+      INSERT INTO network_opportunity_applications (opportunity_id, user_id, message, status)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (opportunity_id, user_id) DO UPDATE SET
+        status = EXCLUDED.status, updated_at = NOW()
+      RETURNING id, status, created_at AS "createdAt", updated_at AS "updatedAt"
+    `, [req.params.id, userId, message, status]);
+    res.status(201).json(rows[0]);
+  } catch (error) {
+    console.error('Add student to project error:', error);
+    res.status(500).json({ error: 'Errore nell\'aggiunta dello studente' });
+  }
+});
+
+// Toglie uno studente da un progetto.
+app.delete('/api/projects/applications/:id', requireProjectMember, async (req, res) => {
+  if (!ensurePool(res)) return;
+  const actor = req.projectActor;
+  if (!['teacher', 'admin'].includes(actor.role)) {
+    return res.status(403).json({ error: 'Solo docenti e coordinamento possono togliere studenti' });
+  }
+  try {
+    const found = await pool.query(
+      'SELECT opportunity_id AS "projectId" FROM network_opportunity_applications WHERE id = $1 LIMIT 1',
+      [req.params.id]
+    );
+    if (!found.rows.length) return res.status(404).json({ error: 'Candidatura non trovata' });
+    if (!(await canManageProjectApplications(actor, found.rows[0].projectId))) {
+      return res.status(403).json({ error: 'Non puoi gestire questo progetto' });
+    }
+    await pool.query('DELETE FROM network_opportunity_applications WHERE id = $1', [req.params.id]);
+    res.json({ id: req.params.id, removed: true });
+  } catch (error) {
+    console.error('Remove student from project error:', error);
+    res.status(500).json({ error: 'Errore nella rimozione dello studente' });
+  }
+});
+
 app.patch('/api/projects/applications/:id', requireProjectMember, async (req, res) => {
   if (!ensurePool(res)) return;
   const actor = req.projectActor;

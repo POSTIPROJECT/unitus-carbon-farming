@@ -560,3 +560,53 @@ test('la dashboard matching è raggiungibile da docenti e admin', () => {
   assert.match(teacherDashboard, /projects\.html\?role=teacher&view=dashboard/);
   assert.match(adminDashboard, /projects\.html\?role=admin&view=dashboard/);
 });
+
+test('POST /api/projects/:id/applications: il coordinamento aggiunge uno studente non candidato', async (t) => {
+  const projectId = '77777777-7777-4777-8777-777777777777';
+  const studentId = '88888888-8888-4888-8888-888888888888';
+  let insertParams = null;
+  apiModule.__setPool({
+    async query(sql, params = []) {
+      const statement = String(sql).replace(/\s+/g, ' ').trim();
+      if (/^SELECT id FROM network_opportunities/.test(statement)) return { rows: [{ id: projectId }] };
+      if (/^SELECT id FROM users/.test(statement)) return { rows: [{ id: studentId }] };
+      if (/^INSERT INTO network_opportunity_applications/.test(statement)) {
+        insertParams = params;
+        return { rows: [{ id: 'app-1', status: params[3] }] };
+      }
+      throw new Error(`Query inattesa: ${statement}`);
+    }
+  });
+  t.after(() => apiModule.__setPool(null));
+
+  const layer = findRoute('/api/projects/:id/applications', 'post');
+  assert.ok(layer, 'route POST aggiunta studente non trovata');
+  const res = createJsonRes();
+  await runRoute(layer, { headers: tokenHeaders({ role: 'admin' }), params: { id: projectId }, body: { userId: studentId } }, res);
+
+  assert.equal(res.statusCode, 201);
+  assert.deepEqual(insertParams, [projectId, studentId, 'Aggiunto dal coordinamento', 'accepted']);
+});
+
+test('DELETE /api/projects/applications/:id: un docente che non segue il progetto non può togliere studenti', async (t) => {
+  const teacherId = '99999999-9999-4999-8999-999999999999';
+  let deleted = false;
+  apiModule.__setPool({
+    async query(sql) {
+      const statement = String(sql).replace(/\s+/g, ' ').trim();
+      if (/^SELECT opportunity_id/.test(statement)) return { rows: [{ projectId: 'p-1' }] };
+      if (/^SELECT id FROM network_opportunities/.test(statement)) return { rows: [] };
+      if (/^DELETE/.test(statement)) { deleted = true; return { rows: [] }; }
+      throw new Error(`Query inattesa: ${statement}`);
+    }
+  });
+  t.after(() => apiModule.__setPool(null));
+
+  const layer = findRoute('/api/projects/applications/:id', 'delete');
+  assert.ok(layer, 'route DELETE candidatura non trovata');
+  const res = createJsonRes();
+  await runRoute(layer, { headers: tokenHeaders({ id: teacherId, role: 'teacher' }), params: { id: 'app-1' } }, res);
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(deleted, false);
+});
