@@ -427,6 +427,13 @@ const BREVO_API_KEY = process.env.BREVO_API_KEY || null;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || null;
 const PIPELINE_API_KEY = process.env.PIPELINE_API_KEY || null;
 
+// Ultimi errori di invio, per la diagnostica dal pannello admin.
+const emailFailures = [];
+function recordEmailFailure(provider, message) {
+  emailFailures.unshift({ provider, message: String(message || '').slice(0, 500), at: new Date().toISOString() });
+  emailFailures.length = Math.min(emailFailures.length, 20);
+}
+
 // Helper per invio email con fallback Resend -> Brevo
 async function sendEmail({ to, subject, html, cc, bcc, from }) {
   const fromEmail = from || process.env.RESEND_FROM || 'Master Carbon Farming <noreply@carbonfarmingmaster.it>';
@@ -439,9 +446,13 @@ async function sendEmail({ to, subject, html, cc, bcc, from }) {
       const emailData = { from: fromEmail, to, subject, html };
       if (cc) emailData.cc = cc;
       if (bcc) emailData.bcc = bcc;
-      await resend.emails.send(emailData);
+      const result = await resend.emails.send(emailData);
+      if (result && result.error) {
+        throw new Error(result.error.message || result.error.name || JSON.stringify(result.error));
+      }
       return { success: true, provider: 'resend' };
     } catch (resendError) {
+      recordEmailFailure('resend', resendError.message);
       console.log('Resend failed, trying Brevo...', resendError.message);
     }
   }
@@ -471,6 +482,7 @@ async function sendEmail({ to, subject, html, cc, bcc, from }) {
       }
       return { success: true, provider: 'brevo' };
     } catch (brevoError) {
+      recordEmailFailure('brevo', brevoError.message);
       console.error('Brevo failed:', brevoError.message);
       throw brevoError;
     }
@@ -8402,6 +8414,42 @@ app.post('/api/resources/upload', requireAdmin, uploadMaterials.single('file'), 
   }
 });
 
+// Diagnostica email: prova ogni servizio e riporta l'errore esatto.
+app.post('/api/admin/email-diagnostics', requireAdmin, async (req, res) => {
+  const to = String(req.body?.to || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ error: 'Indirizzo email non valido' });
+  const subject = 'Prova invio email – Master Carbon Farming';
+  const html = '<p>Questa è una email di prova inviata dal pannello admin del Master Carbon Farming.</p>';
+  const report = { resendConfigured: Boolean(RESEND_API_KEY), brevoConfigured: Boolean(BREVO_API_KEY), from: process.env.RESEND_FROM || null, recentFailures: emailFailures.slice(0, 10) };
+  if (RESEND_API_KEY) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: process.env.RESEND_FROM || 'Master Carbon Farming <noreply@carbonfarmingmaster.it>', to: [to], subject: `${subject} (Resend)`, html })
+      });
+      const body = await r.json().catch(() => ({}));
+      report.resend = { ok: r.ok, status: r.status, response: body };
+    } catch (error) {
+      report.resend = { ok: false, error: error.message };
+    }
+  }
+  if (BREVO_API_KEY) {
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { accept: 'application/json', 'api-key': BREVO_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ sender: { name: 'Master Carbon Farming', email: 'noreply@carbonfarmingmaster.it' }, to: [{ email: to }], subject: `${subject} (Brevo)`, htmlContent: html })
+      });
+      const body = await r.json().catch(() => ({}));
+      report.brevo = { ok: r.ok, status: r.status, response: body };
+    } catch (error) {
+      report.brevo = { ok: false, error: error.message };
+    }
+  }
+  res.json(report);
+});
+
 // Storage status check
 app.get('/api/storage/status', requireAdmin, (_req, res) => {
   res.json({
@@ -10734,21 +10782,8 @@ app.post('/api/auth/magic-link', async (req, res) => {
     const baseUrl = getPublicBaseUrl(req);
     const magicLink = `${baseUrl}/api/auth/verify-magic/${rawToken}`;
 
-    // Invio email con Resend
-    if (RESEND_API_KEY) {
-      const fromEmail = process.env.RESEND_FROM || 'Carbon Farming Master <onboarding@resend.dev>';
-      try {
-        const emailRes = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${RESEND_API_KEY}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            from: fromEmail,
-            to: [email.trim().toLowerCase()],
-            subject: 'Accedi al Master Carbon Farming',
-            html: `
+    // Invio email: Resend, e se non riesce Brevo (sendEmail gestisce il ripiego)
+    const magicLinkHtml = `
               <div style="font-family: 'Inter', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
                 <div style="text-align: center; margin-bottom: 30px;">
                   <h2 style="color: #2c7a4b; margin: 0;">Master Carbon Farming</h2>
@@ -10769,17 +10804,17 @@ app.post('/api/auth/magic-link', async (req, res) => {
                   Master Universitario di II livello in Carbon Farming — UNITUS Academy
                 </p>
               </div>
-            `
-          })
+            `;
+    if (RESEND_API_KEY || BREVO_API_KEY) {
+      try {
+        const sent = await sendEmail({
+          to: email.trim().toLowerCase(),
+          subject: 'Accedi al Master Carbon Farming',
+          html: magicLinkHtml
         });
-        const emailResult = await emailRes.json();
-        if (!emailRes.ok) {
-          console.error('Resend error:', emailResult);
-        } else {
-          console.log('Magic link email sent to', email, 'id:', emailResult.id);
-        }
+        console.log('Magic link email sent to', email, 'via', sent.provider);
       } catch (emailErr) {
-        console.error('Failed to send magic link email:', emailErr);
+        console.error('Failed to send magic link email:', emailErr.message || emailErr);
       }
     } else {
       // Fallback: stampa il link nel log (development)
